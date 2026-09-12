@@ -72,13 +72,13 @@ export default function VerifyEmail() {
         <div className="w-full max-w-sm">
           <div className="flex items-center justify-center gap-2 mb-8">
             <img src="/Platty-Logo.png" alt="Platty" className="h-10 w-10" />
-            <h1 className="text-3xl font-bold gradient-text">Platty</h1>
+            <h1 className="text-3xl font-bold wordmark">Platty</h1>
           </div>
           <div className="glass-strong p-8 rounded-2xl text-center space-y-6">
             <div>
               <h2 className="text-xl font-bold mb-2">Verifica tu correo</h2>
               <p className="text-sm text-gray-500">Hemos enviado un código de 6 dígitos a</p>
-              <p className="text-sm font-medium text-primary-600">{email}</p>
+              <p className="text-sm font-medium text-brand-600">{email}</p>
             </div>
             <div className="flex justify-center gap-2" onPaste={handlePaste}>
               {code.map((d, i) => (
@@ -101,7 +101,7 @@ export default function VerifyEmail() {
             <button
               onClick={handleResend}
               disabled={resending}
-              className="text-sm text-primary-600 hover:underline disabled:text-gray-400"
+              className="text-sm text-brand-600 hover:underline disabled:text-gray-400"
             >
               {resending ? 'Reenviando...' : 'Reenviar código'}
             </button>

@@ -95,7 +95,7 @@ export default function RecipeForm({ initialData }) {
     <div className="card p-6 space-y-4">
       <h2 className="text-xl font-bold">Pasos</h2>
       {form.pasos.map((p, i) => <div key={i} className="flex gap-2 items-start">
-        <span className="flex-shrink-0 w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900 text-primary-600 flex items-center justify-center font-bold text-sm mt-2">{p.orden}</span>
+        <span className="flex-shrink-0 w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900 text-brand-600 flex items-center justify-center font-bold text-sm mt-2">{p.orden}</span>
         <textarea value={p.descripcion} onChange={(e)=>pasoCh(i,e.target.value)} className="input-field flex-1" rows={2} placeholder={`Paso ${p.orden}`} />
         <div className="flex flex-col gap-1 mt-2">
           <button type="button" onClick={() => { if (i===0) return; const n=[...form.pasos]; [n[i],n[i-1]]=[n[i-1],n[i]]; setForm((s)=>({...s, pasos: n.map((x,j)=>({...x,orden:j+1}))})); }} disabled={i===0} className="p-1 text-gray-400 disabled:opacity-30"><HiArrowUp className="w-4 h-4" /></button>
@@ -111,7 +111,7 @@ export default function RecipeForm({ initialData }) {
       <p className="text-sm text-gray-500">Máximo {MAX_IMAGENES} imágenes (10MB, JPG/PNG/WebP)</p>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {previews.map((p, i) => <div key={i} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800"><img src={p} alt="" className="w-full h-full object-cover" /><button type="button" onClick={() => { setPreviews((prev)=>prev.filter((_,j)=>j!==i)); setImagenes((prev)=>prev.filter((_,j)=>j!==i)); }} className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full"><HiTrash className="w-3 h-3" /></button></div>)}
-        {previews.length < MAX_IMAGENES && <label className="aspect-square rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex items-center justify-center cursor-pointer hover:border-primary-500"><HiPlus className="w-8 h-8 text-gray-400" /><input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={handleImgs} /></label>}
+        {previews.length < MAX_IMAGENES && <label className="aspect-square rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex items-center justify-center cursor-pointer hover:border-brand-500"><HiPlus className="w-8 h-8 text-gray-400" /><input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={handleImgs} /></label>}
       </div>
     </div>
 

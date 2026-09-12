@@ -20,7 +20,7 @@ export default function AdminCategories() {
 
   return <div className="flex min-h-[calc(100vh-4rem)]"><AdminSidebar /><div className="flex-1 p-6 overflow-y-auto">
     <FadeIn><h1 className="text-2xl font-bold mb-6">Categorías</h1></FadeIn>
-    <div className="glass-strong p-6 mb-6 max-w-md rounded-2xl"><h3 className="text-lg font-bold mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-primary-500 rounded-full" />{editing?'Editar':'Nueva'} Categoría</h3><div className="space-y-3">
+    <div className="glass-strong p-6 mb-6 max-w-md rounded-2xl"><h3 className="text-lg font-bold mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-brand-500 rounded-full" />{editing?'Editar':'Nueva'} Categoría</h3><div className="space-y-3">
       <input type="text" value={form.nombre} onChange={(e)=>setForm({...form, nombre: e.target.value})} className="input-field" placeholder="Nombre" />
       <textarea value={form.descripcion} onChange={(e)=>setForm({...form, descripcion: e.target.value})} className="input-field" placeholder="Descripción" rows={2} />
       <div className="flex gap-2"><Button onClick={save}>{editing?'Actualizar':'Crear'}</Button>{editing&&<Button variant="secondary" onClick={()=>{setEditing(null);setForm({nombre:'',descripcion:''});}}>Cancelar</Button>}</div>

@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 transition-colors duration-300;
+    @apply bg-cream text-ink dark:bg-ink-900 dark:text-cream transition-colors duration-300;
     cursor: url('/chef-hat-cursor.svg') 16 16, auto;
   }
   a, button, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"]) {
@@ -14,19 +14,62 @@
 }
 
 @layer components {
-  .btn-primary { @apply bg-primary-600 hover:bg-primary-700 text-white font-medium py-2 px-4 rounded-lg transition-all duration-200 disabled:opacity-50 hover:shadow-lg hover:shadow-primary-600/25 active:scale-[0.98]; }
-  .btn-secondary { @apply bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-medium py-2 px-4 rounded-lg transition-all duration-200 active:scale-[0.98]; }
+  /* --- Acciones -------------------------------------------------------
+     El botón de la app va en petróleo sobre blanco: 5.3:1 de contraste.
+     El ámbar anterior daba 3.4:1 y no pasaba AA. El mango queda para los
+     CTA que venden, donde se usa con texto azul noche (.btn-cta).        */
+  .btn-primary { @apply bg-brand-600 hover:bg-brand-700 text-white font-medium py-2 px-4 rounded-lg transition-all duration-200 disabled:opacity-50 hover:shadow-lg hover:shadow-brand-600/25 active:scale-[0.98]; }
+  .btn-cta { @apply bg-accent-400 hover:bg-accent-300 text-ink font-bold py-2 px-4 rounded-lg transition-all duration-200 disabled:opacity-50 hover:shadow-lg hover:shadow-accent-500/30 active:scale-[0.98]; }
+  .btn-secondary { @apply bg-cream-200 hover:bg-cream-300 dark:bg-ink-600 dark:hover:bg-ink-500 text-ink dark:text-cream font-medium py-2 px-4 rounded-lg transition-all duration-200 active:scale-[0.98]; }
   .btn-danger { @apply bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition-all duration-200 hover:shadow-lg hover:shadow-red-600/25 active:scale-[0.98]; }
-  .input-field { @apply w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all duration-200; }
-  .card { @apply bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm rounded-xl shadow-sm border border-gray-200/50 dark:border-gray-800/50 transition-all duration-300; }
-  .card-hover { @apply card hover:shadow-lg hover:shadow-primary-600/5 hover:border-primary-500/20 hover:scale-[1.02]; }
-  .glass { @apply bg-white/60 dark:bg-gray-900/60 backdrop-blur-xl border border-white/20 dark:border-gray-800/30 shadow-lg; }
-  .glass-strong { @apply bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border border-white/30 dark:border-gray-800/40 shadow-xl; }
-  .gradient-text { @apply bg-gradient-to-r from-primary-400 via-primary-500 to-primary-700 bg-clip-text text-transparent; }
-  .gradient-bg { @apply bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900; }
-  .gradient-bg-animated { @apply bg-gradient-to-r from-primary-600 via-primary-500 to-primary-700 bg-[length:200%_200%] animate-gradient; }
-  .glow-border { @apply border border-primary-500/20 hover:border-primary-500/40 transition-colors duration-300; }
-  .glow-ring { @apply ring-1 ring-primary-500/10 hover:ring-primary-500/30 transition-all duration-300; }
+
+  .input-field { @apply w-full rounded-lg border border-cream-300 dark:border-ink-600 bg-white/80 dark:bg-ink-800/80 backdrop-blur-sm px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none transition-all duration-200; }
+
+  .card { @apply bg-white/80 dark:bg-ink-800/80 backdrop-blur-sm rounded-xl shadow-sm border border-cream-300/60 dark:border-ink-600/50 transition-all duration-300; }
+  .card-hover { @apply card hover:shadow-lg hover:shadow-brand-600/5 hover:border-brand-500/25 hover:scale-[1.02]; }
+  .glass { @apply bg-white/60 dark:bg-ink-800/60 backdrop-blur-xl border border-white/20 dark:border-ink-600/30 shadow-lg; }
+  .glass-strong { @apply bg-white/85 dark:bg-ink-800/85 backdrop-blur-xl border border-white/30 dark:border-ink-600/40 shadow-xl; }
+
+  /* --- Identidad ------------------------------------------------------
+     El wordmark va plano, no en degradado: la dirección del símbolo es
+     monocroma y el nombre tiene que acompañarla.                        */
+  .wordmark { @apply text-brand-600 dark:text-brand-400; }
+  .accent-figure { @apply text-accent-600 dark:text-accent-400; }
+
+  /* --- Hero -----------------------------------------------------------
+     Claro: la base crema se queda quieta y el movimiento vive en los
+     destellos — tres cremas casi idénticas no producen movimiento visible.
+     Oscuro: la base recorre petróleo en tres paradas, que sí tiene croma,
+     y los destellos mango se quedan fijos.
+     110deg lleva la luz en diagonal hacia el símbolo de la derecha.      */
+  .hero-surface {
+    @apply absolute inset-0;
+    background-image: linear-gradient(110deg, theme('colors.cream.100'), theme('colors.cream.DEFAULT') 45%, theme('colors.cream.200'));
+  }
+  .dark .hero-surface {
+    background-image: linear-gradient(110deg, theme('colors.ink.700'), theme('colors.brand.600') 52%, theme('colors.brand.800'));
+    @apply bg-[length:200%_200%] animate-gradient;
+  }
+
+  .hero-glow-warm {
+    @apply absolute inset-0 animate-glow-drift;
+    background-image: radial-gradient(ellipse at top right, rgba(251,191,36,0.24), transparent 60%);
+  }
+  .dark .hero-glow-warm { @apply animate-none; background-image: radial-gradient(ellipse at top right, rgba(251,191,36,0.17), transparent 60%); }
+
+  .hero-glow-cool {
+    @apply absolute inset-0 animate-glow-drift;
+    animation-delay: -7s;
+    background-image: radial-gradient(ellipse at bottom left, rgba(15,118,110,0.16), transparent 55%);
+  }
+  .dark .hero-glow-cool { @apply animate-none; background-image: radial-gradient(ellipse at bottom left, rgba(45,212,191,0.14), transparent 55%); }
+
+  /* El resplandor del símbolo queda fijo en mango en ambos modos: es lo que
+     mantiene el símbolo "en caliente" aunque la identidad sea petróleo. */
+  .hero-halo { @apply absolute inset-0 rounded-full blur-3xl animate-pulse; background-color: rgba(251,191,36,0.28); }
+
+  .glow-border { @apply border border-brand-500/20 hover:border-brand-500/40 transition-colors duration-300; }
+  .glow-ring { @apply ring-1 ring-brand-500/10 hover:ring-brand-500/30 transition-all duration-300; }
 }
 
 @layer utilities {
@@ -36,4 +79,8 @@
   .stagger-2 { animation-delay: 0.2s; }
   .stagger-3 { animation-delay: 0.3s; }
   .stagger-4 { animation-delay: 0.4s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-glow-warm, .hero-glow-cool, .hero-halo, .dark .hero-surface { animation: none; }
 }

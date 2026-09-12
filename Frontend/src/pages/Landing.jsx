@@ -1,9 +1,11 @@
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { recipesAPI } from '../api';
 import Button from '../components/ui/Button';
 import FadeIn from '../components/ui/FadeIn';
 import Stagger from '../components/ui/Stagger';
-import { HiSparkles, HiBookOpen, HiHeart, HiShare, HiChartBar, HiArrowRight, HiChevronDown } from 'react-icons/hi';
+import { HiSparkles, HiBookOpen, HiHeart, HiShare, HiChartBar, HiArrowRight, HiStar } from 'react-icons/hi';
 
 const features = [
   { icon: HiBookOpen, title: 'Publica tus recetas', desc: 'Comparte tus creaciones con fotos, videos e instrucciones paso a paso.' },
@@ -12,119 +14,166 @@ const features = [
   { icon: HiChartBar, title: 'Inspírate', desc: 'Explora por categorías, tendencias y las mejor calificadas.' },
 ];
 
-const stats = [
-  { value: '10K+', label: 'Recetas compartidas' },
-  { value: '5K+', label: 'Cocineros activos' },
-  { value: '50K+', label: 'Calificaciones' },
-];
-
 export default function Landing() {
   const { user } = useAuthStore();
   const navigate = useNavigate();
+  const [recientes, setRecientes] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const destino = (slug) => (user ? '/recipes/' + slug : '/register');
+
+  // Reemplaza a las métricas inventadas: recetas reales, se actualiza solo y no
+  // afirma una escala que la comunidad todavía no tiene.
+  useEffect(() => {
+    recipesAPI.getAll({ limit: 3 })
+      .then(({ data }) => setRecientes(data.data || []))
+      .catch(() => setRecientes([]))
+      .finally(() => setCargando(false));
+  }, []);
 
   return (
     <div className="min-h-screen">
-      {/* Hero */}
+      {/* ---------- Hero ---------- */}
       <section className="relative overflow-hidden">
-        <div className="gradient-bg-animated absolute inset-0" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.15),transparent_60%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(255,255,255,0.08),transparent_50%)]" />
-        <div className="absolute inset-0" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg width=\'60\' height=\'60\' viewBox=\'0 0 60 60\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'none\' fill-rule=\'evenodd\'%3E%3Cg fill=\'%23ffffff\' fill-opacity=\'0.03\'%3E%3Ccircle cx=\'30\' cy=\'30\' r=\'2\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")' }} />
-        <div className="max-w-7xl mx-auto px-4 py-24 md:py-36 relative z-10">
+        <div className="hero-surface" />
+        <div className="hero-glow-warm" />
+        <div className="hero-glow-cool" />
+
+        <div className="max-w-7xl mx-auto px-4 py-24 md:py-32 relative z-10">
           <div className="flex flex-col md:flex-row items-center gap-12">
+            {/* 1. Nombre y mensaje · 2. Acción */}
             <FadeIn className="flex-1 text-center md:text-left">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-white/80 text-sm mb-6">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-600/10 dark:bg-white/10 border border-brand-600/20 dark:border-white/20 text-brand-700 dark:text-cream/80 text-sm mb-6">
                 <HiSparkles className="w-4 h-4" /> Red social de cocina
               </div>
-              <div className="flex items-center gap-4 mb-6 justify-center md:justify-start">
-                <img src="/Platty-Logo.png" alt="Platty" className="h-16 w-16 md:h-20 md:w-20 drop-shadow-2xl" />
-                <h1 className="text-5xl md:text-7xl font-extrabold text-white tracking-tight">Platty</h1>
-              </div>
-              <p className="text-2xl md:text-3xl font-medium text-white/90 mb-3">Cocina, postea y saborea.</p>
-              <p className="text-base md:text-lg text-white/70 mb-10 max-w-xl mx-auto md:mx-0 leading-relaxed">
+              <h1 className="text-6xl md:text-8xl font-extrabold tracking-tight text-ink dark:text-cream mb-5">Platty</h1>
+              <p className="text-2xl md:text-3xl font-medium text-ink/90 dark:text-cream/90 mb-3">Cocina, postea y saborea.</p>
+              <p className="text-base md:text-lg text-ink/65 dark:text-cream/70 mb-10 max-w-xl mx-auto md:mx-0 leading-relaxed">
                 La red social donde compartes tu pasión por la cocina. Publica recetas, descubre nuevas ideas y conecta con foodies como tú.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
                 {user ? (
-                  <Button size="lg" className="bg-primary-400 text-primary-900 hover:bg-primary-300 shadow-xl hover:shadow-2xl hover:scale-105 transition-all" onClick={() => navigate('/explorar')}>
+                  <Button size="lg" variant="cta" className="shadow-xl hover:shadow-2xl hover:scale-105 transition-all" onClick={() => navigate('/explorar')}>
                     Explorar recetas <HiArrowRight className="ml-2 w-4 h-4" />
                   </Button>
                 ) : (
-                  <Link to="/register"><Button size="lg" className="bg-primary-400 text-primary-900 hover:bg-primary-300 shadow-xl hover:shadow-2xl hover:scale-105 transition-all">Comenzar ahora <HiArrowRight className="ml-2 w-4 h-4" /></Button></Link>
+                  <Link to="/register"><Button size="lg" variant="cta" className="shadow-xl hover:shadow-2xl hover:scale-105 transition-all">Comenzar ahora <HiArrowRight className="ml-2 w-4 h-4" /></Button></Link>
                 )}
               </div>
             </FadeIn>
+
+            {/* 3. El símbolo, pieza de apoyo. Va una sola vez en el viewport. */}
             <FadeIn delay={0.2} className="flex-1 hidden md:flex justify-center">
-              <div className="relative">
-                <div className="absolute inset-0 bg-primary-500/20 rounded-full blur-3xl animate-pulse" />
-                <img src="/Platty-Logo.png" alt="Platty" className="w-72 h-72 md:w-96 md:h-96 object-contain relative z-10 drop-shadow-2xl animate-float" style={{ animation: 'float 6s ease-in-out infinite' }} />
+              <div className="relative w-80 h-80 grid place-items-center">
+                <div className="hero-halo" />
+                {/* Interino: el filtro simula el mark plano hasta tener los SVG en
+                    petróleo y blanco exportados del vector original. */}
+                <img
+                  src="/Platty-Logo.png"
+                  alt="Platty"
+                  className="hero-symbol w-72 h-72 object-contain relative z-10 opacity-90 [filter:brightness(0)] dark:[filter:brightness(0)_invert(1)]"
+                  style={{ animation: 'float 6s ease-in-out infinite' }}
+                />
               </div>
             </FadeIn>
           </div>
         </div>
-        <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-white dark:from-gray-950 to-transparent" />
+        <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-cream dark:from-ink-900 to-transparent" />
       </section>
 
-      {/* Stats */}
+      {/* ---------- 4. Contenido real: lo último de la comunidad ---------- */}
       <section className="relative -mt-12 z-20 max-w-5xl mx-auto px-4">
         <FadeIn>
-          <div className="glass-strong rounded-2xl p-8 grid grid-cols-1 sm:grid-cols-3 gap-6 divide-x divide-gray-200 dark:divide-gray-700">
-            {stats.map((s) => (
-              <div key={s.label} className="text-center sm:first:pl-0 sm:pl-6">
-                <p className="text-3xl md:text-4xl font-extrabold gradient-text">{s.value}</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{s.label}</p>
+          <div className="glass-strong rounded-2xl p-6 md:p-8">
+            <div className="flex items-baseline justify-between gap-4 mb-5">
+              <h2 className="text-lg font-bold">Lo último de la comunidad</h2>
+              <Link to={user ? "/explorar" : "/register"} className="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap">Ver todas →</Link>
+            </div>
+
+            {cargando ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="animate-pulse">
+                    <div className="aspect-[4/3] rounded-xl bg-cream-200 dark:bg-ink-600 mb-3" />
+                    <div className="h-4 w-3/4 rounded bg-cream-200 dark:bg-ink-600" />
+                  </div>
+                ))}
               </div>
-            ))}
+            ) : recientes.length === 0 ? (
+              <p className="text-sm text-ink/60 dark:text-cream/60">
+                Todavía no hay recetas publicadas. <Link to="/crear-receta" className="text-brand-600 dark:text-brand-400 hover:underline">Publica la primera</Link>.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                {recientes.map((r) => (
+                  <Link key={r.id} to={destino(r.slug)} className="group block">
+                    <div className="aspect-[4/3] rounded-xl overflow-hidden bg-cream-200 dark:bg-ink-600 mb-3">
+                      {r.imagenes && r.imagenes[0] && r.imagenes[0].url
+                        ? <img src={r.imagenes[0].url} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                        : <div className="w-full h-full grid place-items-center text-ink/30 dark:text-cream/30"><HiBookOpen className="w-8 h-8" /></div>}
+                    </div>
+                    <h3 className="font-semibold text-sm line-clamp-1 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">{r.titulo}</h3>
+                    <div className="flex items-center gap-2 mt-1 text-xs text-ink/55 dark:text-cream/55">
+                      <span className="line-clamp-1">{r.creador_nombre}</span>
+                      {Number(r.total_ratings) > 0 && (
+                        <span className="inline-flex items-center gap-0.5 accent-figure font-semibold">
+                          <HiStar className="w-3.5 h-3.5" />{Number(r.avg_rating).toFixed(1)}
+                        </span>
+                      )}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </FadeIn>
       </section>
 
-      {/* Features */}
+      {/* ---------- Funcionalidades ---------- */}
       <section className="max-w-7xl mx-auto px-4 py-24">
         <FadeIn>
           <div className="text-center mb-16">
-            <span className="text-sm font-semibold text-primary-600 uppercase tracking-widest">Funcionalidades</span>
+            <span className="text-sm font-semibold text-brand-600 dark:text-brand-400 uppercase tracking-widest">Funcionalidades</span>
             <h2 className="text-4xl md:text-5xl font-bold mt-3 mb-4">Todo lo que necesitas</h2>
-            <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto text-lg">Una plataforma completa para compartir tu pasión por la cocina.</p>
+            <p className="text-ink/60 dark:text-cream/60 max-w-xl mx-auto text-lg">Una plataforma completa para compartir tu pasión por la cocina.</p>
           </div>
         </FadeIn>
         <Stagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" staggerDelay={0.1}>
           {features.map((f) => (
             <div key={f.title} className="card-hover p-8 text-center group">
-              <div className="w-14 h-14 bg-gradient-to-br from-primary-100 to-primary-200 dark:from-primary-900/40 dark:to-primary-800/40 rounded-2xl flex items-center justify-center mx-auto mb-5 group-hover:scale-110 transition-transform duration-300">
-                <f.icon className="w-7 h-7 text-primary-600" />
+              <div className="w-14 h-14 bg-brand-50 dark:bg-brand-900/40 rounded-2xl flex items-center justify-center mx-auto mb-5 group-hover:scale-110 transition-transform duration-300">
+                <f.icon className="w-7 h-7 text-brand-600 dark:text-brand-400" />
               </div>
               <h3 className="font-semibold text-lg mb-3">{f.title}</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{f.desc}</p>
+              <p className="text-sm text-ink/60 dark:text-cream/60 leading-relaxed">{f.desc}</p>
             </div>
           ))}
         </Stagger>
       </section>
 
-      {/* CTA */}
+      {/* ---------- CTA ---------- */}
       {!user && (
         <section className="relative overflow-hidden">
-          <div className="gradient-bg-animated absolute inset-0" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.1),transparent_60%)]" />
+          <div className="hero-surface" />
+          <div className="hero-glow-warm" />
           <div className="relative z-10 max-w-4xl mx-auto px-4 py-20 text-center">
             <FadeIn>
-              <h2 className="text-4xl md:text-5xl font-bold text-white mb-4">¿Listo para compartir tu sazón?</h2>
-              <p className="text-white/80 mb-10 text-xl">Únete a Platty y forma parte de la comunidad culinaria más sabrosa.</p>
-              <Link to="/register"><Button size="lg" className="bg-primary-400 text-primary-900 hover:bg-primary-300 shadow-xl hover:shadow-2xl hover:scale-105 transition-all">Crear cuenta gratis <HiArrowRight className="ml-2 w-4 h-4" /></Button></Link>
+              <h2 className="text-4xl md:text-5xl font-bold text-ink dark:text-cream mb-4">¿Listo para compartir tu sazón?</h2>
+              <p className="text-ink/65 dark:text-cream/70 mb-10 text-xl">Únete a Platty y forma parte de la comunidad culinaria más sabrosa.</p>
+              <Link to="/register"><Button size="lg" variant="cta" className="shadow-xl hover:shadow-2xl hover:scale-105 transition-all">Crear cuenta gratis <HiArrowRight className="ml-2 w-4 h-4" /></Button></Link>
             </FadeIn>
           </div>
         </section>
       )}
 
-      {/* Footer */}
-      <footer className="border-t border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 backdrop-blur-sm">
+      {/* ---------- Footer ---------- */}
+      <footer className="border-t border-cream-300 dark:border-ink-600 bg-white/40 dark:bg-ink-800/40 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-4 py-10">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <img src="/Platty-Logo.png" alt="Platty" className="h-8 w-8" />
-              <span className="font-bold text-lg gradient-text">Platty</span>
+              <img src="/Platty-Logo.png" alt="" className="h-8 w-8 opacity-80 [filter:brightness(0)] dark:[filter:brightness(0)_invert(1)]" />
+              <span className="font-bold text-lg wordmark">Platty</span>
             </div>
-            <p className="text-sm text-gray-500">Cocina, postea y saborea. &copy; {new Date().getFullYear()}</p>
+            <p className="text-sm text-ink/55 dark:text-cream/55">Cocina, postea y saborea. &copy; {new Date().getFullYear()}</p>
           </div>
         </div>
       </footer>
@@ -133,6 +182,9 @@ export default function Landing() {
         @keyframes float {
           0%, 100% { transform: translateY(0px); }
           50% { transform: translateY(-20px); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hero-symbol { animation: none !important; }
         }
       `}</style>
     </div>

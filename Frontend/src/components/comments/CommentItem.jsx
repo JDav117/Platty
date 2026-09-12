@@ -19,10 +19,10 @@ export default function CommentItem({ comment, currentUser, onReply, onDelete, o
             <div><span className="text-sm font-semibold">{comment.usuario?.nombre1} {comment.usuario?.apellido1}</span><span className="text-xs text-gray-400 ml-2">{formatDateRelative(comment.created_at)}</span></div>
             {isOwner && <div className="flex gap-1"><button onClick={() => setEditing(!editing)} className="p-1 text-gray-400 hover:text-gray-600"><HiPencil className="w-3.5 h-3.5" /></button><button onClick={() => onDelete(comment.id)} className="p-1 text-gray-400 hover:text-red-500"><HiTrash className="w-3.5 h-3.5" /></button></div>}
           </div>
-          {editing ? <div className="flex gap-2"><input type="text" value={edit} onChange={(e) => setEdit(e.target.value)} className="input-field text-sm" autoFocus /><button onClick={()=>{onUpdate(comment.id, edit);setEditing(false);}} className="text-primary-600 text-sm font-medium">Guardar</button><button onClick={()=>setEditing(false)} className="text-gray-500 text-sm">Cancelar</button></div>
+          {editing ? <div className="flex gap-2"><input type="text" value={edit} onChange={(e) => setEdit(e.target.value)} className="input-field text-sm" autoFocus /><button onClick={()=>{onUpdate(comment.id, edit);setEditing(false);}} className="text-brand-600 text-sm font-medium">Guardar</button><button onClick={()=>setEditing(false)} className="text-gray-500 text-sm">Cancelar</button></div>
           : <p className="text-sm text-gray-700 dark:text-gray-300">{comment.contenido}</p>}
         </div>
-        {currentUser && !editing && <button onClick={() => setShowReply(!showReply)} className="flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 mt-1 ml-2"><HiReply className="w-3 h-3" />Responder</button>}
+        {currentUser && !editing && <button onClick={() => setShowReply(!showReply)} className="flex items-center gap-1 text-xs text-gray-500 hover:text-brand-600 mt-1 ml-2"><HiReply className="w-3 h-3" />Responder</button>}
         {showReply && <div className="mt-2 ml-2"><CommentForm onSubmit={(c) => { onReply(c); setShowReply(false); }} placeholder="Escribe una respuesta..." autoFocus /></div>}
       </div>
     </div>

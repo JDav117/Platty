@@ -33,7 +33,7 @@ export default function RecipeDetail({ recipe, onRate, onFavorite, isFavorito, i
         <div className="flex items-center gap-6 pb-6 border-b border-gray-200 dark:border-gray-700">
           <StarRating value={recipe.avg_rating} total={recipe.total_ratings} onChange={onRate} />
           <button onClick={onFavorite} className={`flex items-center gap-1 text-sm transition-all ${isFavorito?'text-red-500 scale-110':'text-gray-500 hover:text-red-400'}`}><HiHeart className={`w-5 h-5 ${isFavorito?'fill-current':''}`} />{recipe.total_favoritos||0}</button>
-          <button className="flex items-center gap-1 text-sm text-gray-500 hover:text-primary-600 transition-colors"><HiShare className="w-5 h-5" />Compartir</button>
+          <button className="flex items-center gap-1 text-sm text-gray-500 hover:text-brand-600 transition-colors"><HiShare className="w-5 h-5" />Compartir</button>
         </div>
       </div>
     </FadeIn>
@@ -41,18 +41,18 @@ export default function RecipeDetail({ recipe, onRate, onFavorite, isFavorito, i
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
       <FadeIn delay={0.1}>
         <div className="glass-strong p-6 rounded-2xl">
-          <h2 className="text-lg font-bold mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-primary-500 rounded-full" />Ingredientes</h2>
-          <ul className="space-y-2">{(recipe.ingredientes||[]).map((ing, i) => <li key={i} className="flex items-start gap-2 text-sm"><span className="text-primary-600 mt-1">•</span><span><strong>{ing.cantidad}</strong> {getUnidad(ing.unidad)} {ing.nombre}</span></li>)}</ul>
+          <h2 className="text-lg font-bold mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-brand-500 rounded-full" />Ingredientes</h2>
+          <ul className="space-y-2">{(recipe.ingredientes||[]).map((ing, i) => <li key={i} className="flex items-start gap-2 text-sm"><span className="text-brand-600 mt-1">•</span><span><strong>{ing.cantidad}</strong> {getUnidad(ing.unidad)} {ing.nombre}</span></li>)}</ul>
         </div>
       </FadeIn>
       <FadeIn delay={0.2} className="md:col-span-2">
         <div className="glass-strong p-6 rounded-2xl">
-          <h2 className="text-lg font-bold mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-primary-500 rounded-full" />Preparación</h2>
+          <h2 className="text-lg font-bold mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-brand-500 rounded-full" />Preparación</h2>
           <ol className="space-y-4">{(recipe.pasos||[]).map((p, i) => <li key={i} className="flex gap-4 group"><span className="flex-shrink-0 w-8 h-8 rounded-full gradient-bg text-white flex items-center justify-center font-bold text-sm shadow-md group-hover:scale-110 transition-transform">{p.orden}</span><div><p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{p.descripcion}</p>{p.imagen_url && <img src={p.imagen_url} alt={`Paso ${p.orden}`} className="mt-2 rounded-lg max-w-xs shadow-md" />}</div></li>)}</ol>
         </div>
       </FadeIn>
     </div>
 
-    {recipe.video_url && <FadeIn delay={0.3}><div className="glass-strong p-6 mb-6 rounded-2xl"><h2 className="text-lg font-bold mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-primary-500 rounded-full" />Video</h2><div className="aspect-video rounded-xl overflow-hidden bg-black shadow-xl">{recipe.video_tipo==='youtube'?<iframe src={videoSrc} className="w-full h-full" allowFullScreen />:<video src={videoSrc} controls className="w-full h-full" />}</div></div></FadeIn>}
+    {recipe.video_url && <FadeIn delay={0.3}><div className="glass-strong p-6 mb-6 rounded-2xl"><h2 className="text-lg font-bold mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-brand-500 rounded-full" />Video</h2><div className="aspect-video rounded-xl overflow-hidden bg-black shadow-xl">{recipe.video_tipo==='youtube'?<iframe src={videoSrc} className="w-full h-full" allowFullScreen />:<video src={videoSrc} controls className="w-full h-full" />}</div></div></FadeIn>}
   </div>;
 }

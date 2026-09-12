@@ -23,11 +23,11 @@ export default function ProfileInfo({ user }) {
   if (!user) return null;
   return <div className="glass-strong p-6 rounded-2xl">
     <div className="flex items-center justify-between mb-6">
-      <h3 className="text-lg font-bold flex items-center gap-2"><span className="w-1.5 h-5 bg-primary-500 rounded-full" />Información Personal</h3>
+      <h3 className="text-lg font-bold flex items-center gap-2"><span className="w-1.5 h-5 bg-brand-500 rounded-full" />Información Personal</h3>
       {!editing && <Button size="sm" variant="outline" onClick={startEdit}>Editar</Button>}
     </div>
     <label className="block mb-6 cursor-pointer group">
-      <div className="flex items-center gap-3"><img src={user.avatar_url||'/Platty-Logo.png'} alt="Avatar" className="w-16 h-16 rounded-xl object-cover group-hover:ring-2 ring-primary-500 transition-all" /><span className="text-sm text-primary-600 hover:underline">Cambiar foto</span></div>
+      <div className="flex items-center gap-3"><img src={user.avatar_url||'/Platty-Logo.png'} alt="Avatar" className="w-16 h-16 rounded-xl object-cover group-hover:ring-2 ring-brand-500 transition-all" /><span className="text-sm text-brand-600 hover:underline">Cambiar foto</span></div>
       <input type="file" accept="image/*" className="hidden" onChange={handleAvatar} />
     </label>
     {editing ? (

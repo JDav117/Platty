@@ -14,7 +14,7 @@ export default function BottomNav() {
   ];
   return <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 z-40">
     <div className="flex items-center justify-around h-16">
-      {links.map((l) => <Link key={l.to} to={l.to} className={`flex flex-col items-center gap-0.5 px-3 py-1 ${pathname===l.to?'text-primary-600':'text-gray-500 dark:text-gray-400'}`}><l.icon className="w-6 h-6"/><span className="text-[10px] font-medium">{l.label}</span></Link>)}
+      {links.map((l) => <Link key={l.to} to={l.to} className={`flex flex-col items-center gap-0.5 px-3 py-1 ${pathname===l.to?'text-brand-600':'text-gray-500 dark:text-gray-400'}`}><l.icon className="w-6 h-6"/><span className="text-[10px] font-medium">{l.label}</span></Link>)}
     </div>
   </nav>;
 }

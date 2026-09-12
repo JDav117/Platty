@@ -14,7 +14,7 @@ export default function RecipeCard({ recipe, index = 0 }) {
           <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
         </div>
         <div className="p-4">
-          <h3 className="font-semibold text-base mb-1 line-clamp-1 group-hover:text-primary-600 transition-colors">{recipe.titulo}</h3>
+          <h3 className="font-semibold text-base mb-1 line-clamp-1 group-hover:text-brand-600 transition-colors">{recipe.titulo}</h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mb-3">{recipe.descripcion}</p>
           <div className="flex items-center gap-3 text-xs text-gray-500 mb-3">
             <span className="flex items-center gap-1"><HiClock className="w-3.5 h-3.5" />{recipe.tiempo_preparacion} min</span>
