@@ -1,68 +1,125 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { HiMenu, HiSun, HiMoon, HiPlus, HiUser, HiHeart } from 'react-icons/hi';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import {
+  HiOutlineCog, HiOutlineHeart, HiOutlineLogout, HiOutlineMoon, HiOutlineSun, HiOutlineUser, HiPlus, HiOutlineChartBar,
+} from 'react-icons/hi';
 import { useAuthStore } from '../../store/authStore';
 import { useUIStore } from '../../store/uiStore';
 import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
+import Logo from '../ui/Logo';
+import { fullName } from '../../utils/formatters';
 
-export default function Navbar() {
-  const { user, logout } = useAuthStore();
-  const { theme, toggleTheme, sidebarOpen, setSidebarOpen } = useUIStore();
-  const navigate = useNavigate();
+function ThemeToggle({ className = '' }) {
+  const toggleTheme = useUIStore((s) => s.toggleTheme);
+  useUIStore((s) => s.theme);
+  const dark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      className={`grid h-10 w-10 place-items-center rounded-control text-fg transition-colors duration-short hover:bg-paper-2 ${className}`}
+      aria-label={dark ? 'Usar modo claro' : 'Usar modo oscuro'}
+    >
+      {dark ? <HiOutlineSun className="h-5 w-5" aria-hidden="true" /> : <HiOutlineMoon className="h-5 w-5" aria-hidden="true" />}
+    </button>
+  );
+}
+
+const navLink = ({ isActive }) => [
+  'relative inline-flex h-10 items-center rounded-control px-3 font-bold transition-colors duration-short',
+  isActive ? 'bg-primary-soft text-primary-text' : 'text-fg hover:bg-paper-2',
+].join(' ');
+
+// Menú de cuenta con la Popover API: cierre con Esc y clic fuera sin código
+// propio. En el teléfono también se abre desde el avatar.
+function UserMenu({ user, onLogout }) {
+  const ref = useRef(null);
+  const close = () => ref.current?.hidePopover?.();
+  const item = 'flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left font-bold text-fg transition-colors duration-short hover:bg-paper-2';
 
   return (
     <>
-      <nav className="glass-strong sticky top-0 z-40 border-b border-gray-200/50 dark:border-gray-800/50">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="flex items-center justify-between h-16">
-            <Link to="/" className="flex items-center gap-2 group">
-              <img src="/Platty-Logo.png" alt="Platty" className="h-8 w-8 transition-transform duration-300 group-hover:scale-110" />
-              <span className="text-xl font-extrabold wordmark">Platty</span>
-            </Link>
-            <div className="hidden md:flex items-center gap-4">
-              {!user && <Link to="/" className="text-sm font-medium hover:text-brand-600 transition-colors">Inicio</Link>}
-              {user && <Link to="/explorar" className="text-sm font-medium hover:text-brand-600 transition-colors">Explorar</Link>}
-              {user ? (
-                <>
-                  <Button size="sm" onClick={() => navigate('/crear-receta')}><HiPlus className="w-4 h-4 mr-1" />Nueva Receta</Button>
-                  <Link to="/favoritos" className="p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all"><HiHeart className="w-5 h-5" /></Link>
-                  <Link to="/perfil" className="flex items-center gap-2 p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all">
-                    <Avatar nombre1={user.nombre1} apellido1={user.apellido1} avatar_url={user.avatar_url} size="sm" />
-                    <span className="text-sm font-medium">{user.nombre1}</span>
-                  </Link>
-                  <button onClick={logout} className="text-sm text-gray-500 hover:text-red-500 transition-colors">Salir</button>
-                </>
-              ) : (
-                <><Link to="/login"><Button variant="ghost" size="sm">Iniciar Sesión</Button></Link><Link to="/register"><Button size="sm">Registrarse</Button></Link></>
-              )}
-              <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all">{theme==='dark'?<HiSun className="w-5 h-5"/>:<HiMoon className="w-5 h-5"/>}</button>
-            </div>
-            <button className="md:hidden p-2 hover:bg-brand-50 dark:hover:bg-brand-900/20 rounded-lg transition-all" onClick={() => setSidebarOpen(!sidebarOpen)}><HiMenu className="w-6 h-6" /></button>
-          </div>
+      <button
+        type="button"
+        popoverTarget="user-menu"
+        className="flex h-11 items-center gap-2 rounded-full pl-1 pr-1 transition-colors duration-short hover:bg-paper-2 md:pr-3"
+        aria-label={`Menú de ${fullName(user)}`}
+      >
+        <Avatar {...user} size="md" alt="" />
+        <span className="hidden max-w-[9rem] truncate font-bold md:inline">{user.nombre1}</span>
+      </button>
+      <div
+        ref={ref}
+        id="user-menu"
+        popover="auto"
+        className="user-menu m-0 w-64 rounded-card border border-line bg-surface p-2 text-fg shadow-lift"
+      >
+        <div className="mb-1 border-b border-line px-3 pb-3 pt-2">
+          <p className="truncate font-bold">{fullName(user)}</p>
+          <p className="truncate text-sm text-muted">{user.email}</p>
         </div>
-      </nav>
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-50 md:hidden animate-fade-in">
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
-          <div className="fixed right-0 top-0 h-full w-72 glass-strong shadow-2xl p-6 animate-slide-up">
-            <div className="flex flex-col gap-4">
-              {user ? <>
-                <div className="flex items-center gap-3 mb-4 p-3 rounded-xl bg-brand-50/50 dark:bg-brand-900/20"><Avatar nombre1={user.nombre1} apellido1={user.apellido1} avatar_url={user.avatar_url} size="md" /><div><p className="font-semibold">{user.nombre1} {user.apellido1}</p><p className="text-sm text-gray-500">{user.email}</p></div></div>
-                <Link to="/perfil" onClick={() => setSidebarOpen(false)} className="flex items-center gap-2 p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all"><HiUser className="w-5 h-5" />Mi Perfil</Link>
-                <Link to="/favoritos" onClick={() => setSidebarOpen(false)} className="flex items-center gap-2 p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all"><HiHeart className="w-5 h-5" />Favoritos</Link>
-                <Link to="/crear-receta" onClick={() => setSidebarOpen(false)} className="flex items-center gap-2 p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all"><HiPlus className="w-5 h-5" />Nueva Receta</Link>
-                {user.rol==='admin' && <Link to="/admin" onClick={() => setSidebarOpen(false)} className="p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all font-medium">Panel Admin</Link>}
-                <hr className="border-gray-200 dark:border-gray-700" />
-                <button onClick={()=>{logout();setSidebarOpen(false);}} className="text-left text-red-500 font-medium p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-all">Cerrar Sesión</button>
-              </> : <>
-                <Link to="/login" onClick={() => setSidebarOpen(false)} className="p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all">Iniciar Sesión</Link>
-                <Link to="/register" onClick={() => setSidebarOpen(false)} className="p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all">Registrarse</Link>
-              </>}
-              <button onClick={toggleTheme} className="flex items-center gap-2 p-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all">{theme==='dark'?<HiSun className="w-5 h-5"/>:<HiMoon className="w-5 h-5"/>}{theme==='dark'?'Modo Claro':'Modo Oscuro'}</button>
-            </div>
+        <Link to="/perfil" onClick={close} className={item}><HiOutlineUser className="h-5 w-5" aria-hidden="true" />Mi perfil</Link>
+        <Link to="/favoritos" onClick={close} className={item}><HiOutlineHeart className="h-5 w-5" aria-hidden="true" />Favoritos</Link>
+        <Link to="/perfil?tab=configuracion" onClick={close} className={item}><HiOutlineCog className="h-5 w-5" aria-hidden="true" />Configuración</Link>
+        {user.rol === 'admin' && (
+          <Link to="/admin" onClick={close} className={item}><HiOutlineChartBar className="h-5 w-5" aria-hidden="true" />Panel de administración</Link>
+        )}
+        <div className="my-1 border-t border-line" />
+        <button type="button" onClick={() => { close(); onLogout(); }} className={`${item} text-danger hover:bg-danger-soft`}>
+          <HiOutlineLogout className="h-5 w-5" aria-hidden="true" />Cerrar sesión
+        </button>
+      </div>
+    </>
+  );
+}
+
+export default function Navbar() {
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const navigate = useNavigate();
+  const [scrolled, setScrolled] = useState(false);
+
+  // La línea inferior aparece solo al desplazarse: arriba de todo la barra se
+  // funde con la página.
+  useEffect(() => {
+    const sentinel = document.getElementById('nav-sentinel');
+    if (!sentinel) return undefined;
+    const io = new IntersectionObserver(([e]) => setScrolled(!e.isIntersecting));
+    io.observe(sentinel);
+    return () => io.disconnect();
+  }, []);
+
+  return (
+    <>
+      <span id="nav-sentinel" aria-hidden="true" className="absolute top-0 h-px w-px" />
+      <header className={`sticky top-0 z-nav border-b bg-paper transition-colors duration-short ${scrolled ? 'border-line' : 'border-transparent'}`}>
+        <nav aria-label="Principal" className="container-page flex h-16 items-center justify-between gap-4">
+          <Logo to={user ? '/explorar' : '/'} />
+
+          <div className="flex items-center gap-1 md:gap-2">
+            {user ? (
+              <>
+                <div className="hidden items-center gap-1 md:flex">
+                  <NavLink to="/explorar" className={navLink} viewTransition>Explorar</NavLink>
+                  <NavLink to="/favoritos" className={navLink} viewTransition>Favoritos</NavLink>
+                </div>
+                <Button size="sm" className="hidden md:inline-flex" onClick={() => navigate('/crear-receta')}>
+                  <HiPlus className="h-4 w-4" aria-hidden="true" />Publicar receta
+                </Button>
+                <ThemeToggle />
+                <UserMenu user={user} onLogout={() => { logout(); navigate('/'); }} />
+              </>
+            ) : (
+              <>
+                <ThemeToggle />
+                <Button as={Link} to="/login" variant="ghost" size="sm">Iniciar sesión</Button>
+                <Button as={Link} to="/register" variant="cta" size="sm" className="hidden sm:inline-flex">Crear cuenta</Button>
+              </>
+            )}
           </div>
-        </div>
-      )}
+        </nav>
+      </header>
     </>
   );
 }

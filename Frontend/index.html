@@ -1,19 +1,38 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Platty · Recetas de la comunidad</title>
+    <meta name="description" content="Platty es la red social de cocina: publica tus recetas con fotos y pasos, guarda las que te gustan y califica las de la comunidad." />
+    <meta name="theme-color" content="#FFFBF5" media="(prefers-color-scheme: light)" />
+    <link rel="preload" href="/platty-mark.png" as="image" />
+    <meta name="theme-color" content="#121824" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta property="og:title" content="Platty · Cocina, postea y saborea" />
+    <meta property="og:description" content="Recetas caseras de la comunidad, con fotos y paso a paso." />
+    <meta property="og:image" content="/android-chrome-512x512.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Platty - Cocina, postea y saborea</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Aplica el tema antes de pintar: sin esto, el modo oscuro parpadeaba en
+         claro durante la primera carga. -->
+    <script>
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem('platty-ui') || '{}').state;
+          var theme = saved && saved.theme;
+          if (!theme || theme === 'system') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          if (theme === 'dark') document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="antialiased">
+  <body>
     <div id="root"></div>
+    <noscript>
+      <p style="padding:2rem;font-family:system-ui,sans-serif">Platty necesita JavaScript para funcionar. Actívalo y recarga la página.</p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -1,31 +1,71 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import Avatar from '../ui/Avatar';
 import CommentForm from './CommentForm';
-import { formatDateRelative } from '../../utils/formatters';
-import { HiPencil, HiTrash, HiReply } from 'react-icons/hi';
+import { formatDateRelative, fullName } from '../../utils/formatters';
 
-export default function CommentItem({ comment, currentUser, onReply, onDelete, onUpdate }) {
-  const [showReply, setShowReply] = useState(false);
+export default function CommentItem({ comment, currentUser, canModerate, onReply, onDelete, onUpdate, isReply = false }) {
+  const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [edit, setEdit] = useState(comment.contenido);
   const isOwner = currentUser?.id === comment.usuario?.id;
+  const action = 'rounded-control px-2 py-1 text-sm font-bold text-muted transition-colors duration-short hover:bg-paper-2 hover:text-fg';
 
-  return <div className="space-y-3">
-    <div className="flex gap-3">
-      <Avatar nombre1={comment.usuario?.nombre1} apellido1={comment.usuario?.apellido1} avatar_url={comment.usuario?.avatar_url} size="sm" />
-      <div className="flex-1 min-w-0">
-        <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3">
-          <div className="flex items-center justify-between mb-1">
-            <div><span className="text-sm font-semibold">{comment.usuario?.nombre1} {comment.usuario?.apellido1}</span><span className="text-xs text-gray-400 ml-2">{formatDateRelative(comment.created_at)}</span></div>
-            {isOwner && <div className="flex gap-1"><button onClick={() => setEditing(!editing)} className="p-1 text-gray-400 hover:text-gray-600"><HiPencil className="w-3.5 h-3.5" /></button><button onClick={() => onDelete(comment.id)} className="p-1 text-gray-400 hover:text-red-500"><HiTrash className="w-3.5 h-3.5" /></button></div>}
+  return (
+    <li className="flex gap-3">
+      <Link to={`/perfil/${comment.usuario?.id}`} className="shrink-0 rounded-full">
+        <Avatar {...comment.usuario} size={isReply ? 'sm' : 'md'} alt={fullName(comment.usuario)} />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <Link to={`/perfil/${comment.usuario?.id}`} className="font-bold hover:text-primary-text">{fullName(comment.usuario)}</Link>
+          <time dateTime={comment.created_at} className="text-sm text-muted">{formatDateRelative(comment.created_at)}</time>
+          {comment.editado && <span className="text-sm text-muted">(editado)</span>}
+        </p>
+
+        {editing ? (
+          <div className="mt-2">
+            <CommentForm
+              initial={comment.contenido}
+              label="Editar comentario"
+              submitLabel="Guardar"
+              autoFocus
+              onCancel={() => setEditing(false)}
+              onSubmit={async (c) => { const ok = await onUpdate(comment.id, c); if (ok !== false) setEditing(false); return ok; }}
+            />
           </div>
-          {editing ? <div className="flex gap-2"><input type="text" value={edit} onChange={(e) => setEdit(e.target.value)} className="input-field text-sm" autoFocus /><button onClick={()=>{onUpdate(comment.id, edit);setEditing(false);}} className="text-brand-600 text-sm font-medium">Guardar</button><button onClick={()=>setEditing(false)} className="text-gray-500 text-sm">Cancelar</button></div>
-          : <p className="text-sm text-gray-700 dark:text-gray-300">{comment.contenido}</p>}
-        </div>
-        {currentUser && !editing && <button onClick={() => setShowReply(!showReply)} className="flex items-center gap-1 text-xs text-gray-500 hover:text-brand-600 mt-1 ml-2"><HiReply className="w-3 h-3" />Responder</button>}
-        {showReply && <div className="mt-2 ml-2"><CommentForm onSubmit={(c) => { onReply(c); setShowReply(false); }} placeholder="Escribe una respuesta..." autoFocus /></div>}
+        ) : (
+          <p className="mt-1 whitespace-pre-line break-words">{comment.contenido}</p>
+        )}
+
+        {!editing && currentUser && (
+          <div className="-ml-2 mt-1 flex flex-wrap gap-1">
+            {!isReply && <button type="button" className={action} onClick={() => setReplying((r) => !r)} aria-expanded={replying}>Responder</button>}
+            {isOwner && <button type="button" className={action} onClick={() => setEditing(true)}>Editar</button>}
+            {(isOwner || canModerate) && <button type="button" className={`${action} hover:bg-danger-soft hover:text-danger`} onClick={() => onDelete(comment.id)}>Eliminar</button>}
+          </div>
+        )}
+
+        {replying && (
+          <div className="mt-3">
+            <CommentForm
+              placeholder={`Responde a ${comment.usuario?.nombre1 || 'este comentario'}`}
+              label="Respuesta"
+              submitLabel="Responder"
+              autoFocus
+              onCancel={() => setReplying(false)}
+              onSubmit={async (c) => { const ok = await onReply(c); if (ok !== false) setReplying(false); return ok; }}
+            />
+          </div>
+        )}
+
+        {comment.respuestas?.length > 0 && (
+          <ul className="mt-4 space-y-4 border-l-2 border-line pl-4">
+            {comment.respuestas.map((r) => (
+              <CommentItem key={r.id} comment={r} currentUser={currentUser} canModerate={canModerate} onDelete={onDelete} onUpdate={onUpdate} isReply />
+            ))}
+          </ul>
+        )}
       </div>
-    </div>
-    {comment.respuestas?.map((r) => <div key={r.id} className="ml-12"><CommentItem comment={r} currentUser={currentUser} onDelete={onDelete} onUpdate={onUpdate} /></div>)}
-  </div>;
+    </li>
+  );
 }

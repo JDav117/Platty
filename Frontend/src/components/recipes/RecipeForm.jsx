@@ -1,131 +1,351 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { useAuthStore } from '../../store/authStore';
-import { recipesAPI, categoriesAPI } from '../../api';
-import Button from '../ui/Button';
-import { UNIDADES_MEDIDA, DIFICULTADES, MAX_IMAGENES } from '../../utils/constants';
-import { HiPlus, HiTrash, HiArrowUp, HiArrowDown } from 'react-icons/hi';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useBlocker, useNavigate } from 'react-router-dom';
+import { HiArrowDown, HiArrowUp, HiOutlinePhotograph, HiPlus, HiX } from 'react-icons/hi';
 import { toast } from 'sonner';
+import { categoriesAPI, recipesAPI } from '../../api';
+import { errorMessage } from '../../api/axios';
+import Button from '../ui/Button';
+import ConfirmModal from '../ui/ConfirmModal';
+import { Field, Select } from '../ui/Field';
+import { DIFICULTADES, MAX_IMAGEN_MB, MAX_IMAGENES, UNIDADES_MEDIDA } from '../../utils/constants';
+import { youtubeId } from '../../utils/media';
+
+const ingVacio = () => ({ key: crypto.randomUUID(), nombre: '', cantidad: '', unidad: 'g' });
+const pasoVacio = () => ({ key: crypto.randomUUID(), descripcion: '' });
+const SIN_CANTIDAD = ['al_gusto'];
+const TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
+
+function Section({ title, hint, children }) {
+  return (
+    <section className="grid gap-x-10 gap-y-4 border-t border-line pt-8 md:grid-cols-[14rem_minmax(0,1fr)]">
+      <div>
+        <h2 className="text-xl">{title}</h2>
+        {hint && <p className="mt-1 text-sm text-muted">{hint}</p>}
+      </div>
+      <div className="min-w-0 space-y-4">{children}</div>
+    </section>
+  );
+}
+
+const validar = (form, fotos) => {
+  const e = {};
+  if (form.titulo.trim().length < 3) e.titulo = 'Escribe un título de al menos 3 caracteres.';
+  if (form.descripcion.trim().length < 10) e.descripcion = 'Cuenta un poco más: al menos 10 caracteres.';
+  if (!form.categoria_id) e.categoria_id = 'Elige una categoría.';
+  if (!(Number(form.tiempo_preparacion) >= 1)) e.tiempo_preparacion = 'Indica los minutos (1 o más).';
+  const ings = form.ingredientes.filter((i) => i.nombre.trim());
+  if (ings.length === 0) e.ingredientes = 'Agrega al menos un ingrediente.';
+  else if (ings.some((i) => !SIN_CANTIDAD.includes(i.unidad) && !(Number(i.cantidad) > 0))) e.ingredientes = 'Cada ingrediente necesita una cantidad mayor que cero.';
+  if (form.pasos.filter((p) => p.descripcion.trim()).length === 0) e.pasos = 'Agrega al menos un paso.';
+  if (form.video_url) {
+    if (form.video_tipo !== 'cloudinary' && !youtubeId(form.video_url)) e.video_url = 'Pega un enlace de YouTube (youtube.com o youtu.be).';
+    if (form.video_tipo === 'cloudinary' && !/^https:\/\/res\.cloudinary\.com\//.test(form.video_url)) e.video_url = 'El enlace debe ser de res.cloudinary.com.';
+  }
+  if (fotos.length > MAX_IMAGENES) e.fotos = `Máximo ${MAX_IMAGENES} fotos.`;
+  return e;
+};
 
 export default function RecipeForm({ initialData }) {
-  const { user } = useAuthStore();
   const navigate = useNavigate();
-  const { id } = useParams();
-  const isEditing = !!initialData;
+  const isEditing = Boolean(initialData);
+  const fileInput = useRef(null);
 
   const [categorias, setCategorias] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({
-    titulo: '', descripcion: '', tiempo_preparacion: 30, dificultad: 'media', categoria_id: '', video_url: '', video_tipo: '',
-    ingredientes: [{ nombre: '', cantidad: '', unidad: 'g' }],
-    pasos: [{ descripcion: '', orden: 1 }],
-  });
-  const [imagenes, setImagenes] = useState([]);
-  const [previews, setPreviews] = useState([]);
+  const [form, setForm] = useState(() => ({
+    titulo: initialData?.titulo || '',
+    descripcion: initialData?.descripcion || '',
+    tiempo_preparacion: initialData?.tiempo_preparacion || 30,
+    dificultad: initialData?.dificultad || 'media',
+    categoria_id: initialData?.categoria_id ? String(initialData.categoria_id) : '',
+    video_url: initialData?.video_url || '',
+    video_tipo: initialData?.video_tipo || 'youtube',
+    ingredientes: initialData?.ingredientes?.length
+      ? initialData.ingredientes.map((i) => ({ key: crypto.randomUUID(), nombre: i.nombre, cantidad: String(i.cantidad), unidad: i.unidad }))
+      : [ingVacio(), ingVacio()],
+    pasos: initialData?.pasos?.length
+      ? initialData.pasos.map((p) => ({ key: crypto.randomUUID(), descripcion: p.descripcion }))
+      : [pasoVacio()],
+  }));
+  // Fotos ya guardadas (se conservan por id) y nuevas (archivos), en un solo arreglo.
+  const [fotos, setFotos] = useState(() => (initialData?.imagenes || []).map((img) => ({ key: `e${img.id}`, id: img.id, url: img.url })));
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [dirty, setDirty] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
 
-  useEffect(() => { categoriesAPI.getAll().then(({ data }) => setCategorias(data.data||[])); }, []);
+  useEffect(() => { categoriesAPI.getAll().then(({ data }) => setCategorias(data.data || [])).catch(() => {}); }, []);
+
+  // Libera las vistas previas al desmontar.
+  const fotosRef = useRef(fotos);
+  fotosRef.current = fotos;
+  useEffect(() => () => fotosRef.current.forEach((f) => f.file && URL.revokeObjectURL(f.url)), []);
+
+  // Salir con cambios sin guardar pide confirmación, dentro de la app y al
+  // cerrar la pestaña.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !saving && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
-    if (initialData) {
-      setForm({
-        titulo: initialData.titulo||'', descripcion: initialData.descripcion||'', tiempo_preparacion: initialData.tiempo_preparacion||30,
-        dificultad: initialData.dificultad||'media', categoria_id: initialData.categoria_id||'', video_url: initialData.video_url||'', video_tipo: initialData.video_tipo||'',
-        ingredientes: (initialData.ingredientes||[]).map((i) => ({ nombre: i.nombre, cantidad: String(i.cantidad), unidad: i.unidad })),
-        pasos: (initialData.pasos||[]).map((p) => ({ descripcion: p.descripcion, orden: p.orden })),
-      });
-      if (initialData.imagenes) setPreviews(initialData.imagenes.map((i) => i.url));
-    }
-  }, [initialData]);
+    if (!dirty) return undefined;
+    const h = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, [dirty]);
 
-  const ch = (f, v) => setForm((s) => ({ ...s, [f]: v }));
-  const ingCh = (i, f, v) => { const n = [...form.ingredientes]; n[i] = { ...n[i], [f]: v }; setForm((s) => ({ ...s, ingredientes: n })); };
-  const pasoCh = (i, v) => { const n = [...form.pasos]; n[i] = { ...n[i], descripcion: v }; setForm((s) => ({ ...s, pasos: n })); };
+  const set = (campo, valor) => { setForm((s) => ({ ...s, [campo]: valor })); setDirty(true); if (errors[campo]) setErrors((e) => ({ ...e, [campo]: undefined })); };
+  const setIng = (key, campo, valor) => set('ingredientes', form.ingredientes.map((i) => (i.key === key ? { ...i, [campo]: valor } : i)));
+  const setPaso = (key, valor) => set('pasos', form.pasos.map((p) => (p.key === key ? { ...p, descripcion: valor } : p)));
+  const moverPaso = (idx, delta) => {
+    const n = [...form.pasos];
+    const j = idx + delta;
+    if (j < 0 || j >= n.length) return;
+    [n[idx], n[j]] = [n[j], n[idx]];
+    set('pasos', n);
+  };
 
-  const handleImgs = (e) => {
-    const files = Array.from(e.target.files);
-    const total = previews.length + files.length;
-    if (total > MAX_IMAGENES) { toast.error(`Máximo ${MAX_IMAGENES} imágenes`); return; }
-    const valid = files.filter((f) => f.size <= 10*1024*1024);
-    if (valid.length !== files.length) toast.error('Algunas imágenes superan los 10MB');
-    setImagenes((p) => [...p, ...valid]);
-    setPreviews((p) => [...p, ...valid.map((f) => URL.createObjectURL(f))]);
+  const agregarFotos = (lista) => {
+    const files = Array.from(lista || []);
+    const libres = MAX_IMAGENES - fotos.length;
+    if (libres <= 0) { toast.error(`Ya tienes ${MAX_IMAGENES} fotos. Quita una para agregar otra.`); return; }
+    const validas = files.filter((f) => TIPOS.includes(f.type) && f.size <= MAX_IMAGEN_MB * 1024 * 1024);
+    if (validas.length < files.length) toast.error(`Algunas fotos no se agregaron: solo JPG, PNG o WebP de hasta ${MAX_IMAGEN_MB} MB.`);
+    if (validas.length > libres) toast.error(`Solo caben ${libres} foto${libres === 1 ? '' : 's'} más.`);
+    const nuevas = validas.slice(0, libres).map((file) => ({ key: crypto.randomUUID(), file, url: URL.createObjectURL(file) }));
+    if (nuevas.length) { setFotos((f) => [...f, ...nuevas]); setDirty(true); setErrors((e) => ({ ...e, fotos: undefined })); }
+  };
+
+  const quitarFoto = (key) => {
+    setFotos((f) => {
+      const foto = f.find((x) => x.key === key);
+      if (foto?.file) URL.revokeObjectURL(foto.url);
+      return f.filter((x) => x.key !== key);
+    });
+    setDirty(true);
   };
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!form.titulo || !form.descripcion || !form.categoria_id) { toast.error('Completa los campos requeridos'); return; }
-    setLoading(true);
+    const errs = validar(form, fotos);
+    setErrors(errs);
+    if (Object.keys(errs).length) {
+      toast.error('Revisa los campos marcados.');
+      document.querySelector('[aria-invalid="true"]')?.focus();
+      return;
+    }
+
+    setSaving(true);
+    setProgress(0);
     try {
       const fd = new FormData();
-      fd.append('titulo', form.titulo); fd.append('descripcion', form.descripcion);
-      fd.append('tiempo_preparacion', form.tiempo_preparacion); fd.append('dificultad', form.dificultad);
+      fd.append('titulo', form.titulo.trim());
+      fd.append('descripcion', form.descripcion.trim());
+      fd.append('tiempo_preparacion', String(form.tiempo_preparacion));
+      fd.append('dificultad', form.dificultad);
       fd.append('categoria_id', form.categoria_id);
-      fd.append('ingredientes', JSON.stringify(form.ingredientes));
-      fd.append('pasos', JSON.stringify(form.pasos));
+      fd.append('ingredientes', JSON.stringify(form.ingredientes
+        .filter((i) => i.nombre.trim())
+        .map((i) => ({ nombre: i.nombre.trim(), cantidad: SIN_CANTIDAD.includes(i.unidad) ? 1 : Number(i.cantidad), unidad: i.unidad }))));
+      fd.append('pasos', JSON.stringify(form.pasos
+        .filter((p) => p.descripcion.trim())
+        .map((p, idx) => ({ descripcion: p.descripcion.trim(), orden: idx + 1 }))));
       // Se envían siempre, vacíos incluidos: así se puede quitar un video ya guardado.
-      fd.append('video_url', form.video_url || '');
-      fd.append('video_tipo', form.video_url ? (form.video_tipo || 'youtube') : '');
-      imagenes.forEach((img) => fd.append('imagenes', img));
-      if (isEditing) { await recipesAPI.update(id, fd); toast.success('Receta actualizada'); } else { const { data } = await recipesAPI.create(fd); toast.success('Receta creada'); navigate(`/recipes/${data.data.slug}`); }
-    } catch (err) { toast.error(err.response?.data?.message||'Error'); } finally { setLoading(false); }
+      fd.append('video_url', form.video_url.trim());
+      fd.append('video_tipo', form.video_url.trim() ? form.video_tipo : '');
+      if (isEditing) fd.append('imagenes_conservar', JSON.stringify(fotos.filter((f) => f.id).map((f) => f.id)));
+      fotos.filter((f) => f.file).forEach((f) => fd.append('imagenes', f.file));
+
+      const onProgress = (ev) => ev.total && setProgress(ev.loaded / ev.total);
+      const { data } = isEditing
+        ? await recipesAPI.update(initialData.id, fd, onProgress)
+        : await recipesAPI.create(fd, onProgress);
+
+      setDirty(false);
+      toast.success(isEditing ? 'Cambios guardados' : 'Tu receta ya está publicada');
+      // Espera a que se desactive el bloqueo antes de navegar.
+      setTimeout(() => navigate(`/recipes/${data.data?.slug || initialData?.slug}`, { replace: isEditing }), 0);
+    } catch (err) {
+      toast.error(errorMessage(err, 'No pudimos guardar la receta.'));
+      setSaving(false);
+    }
   };
 
-  return <form onSubmit={submit} className="max-w-3xl mx-auto space-y-8">
-    <div className="card p-6 space-y-4">
-      <h2 className="text-xl font-bold">Información Básica</h2>
-      <div><label className="block text-sm font-medium mb-1">Título *</label><input type="text" value={form.titulo} onChange={(e)=>ch('titulo',e.target.value)} className="input-field" required /></div>
-      <div><label className="block text-sm font-medium mb-1">Descripción *</label><textarea value={form.descripcion} onChange={(e)=>ch('descripcion',e.target.value)} className="input-field" rows={3} required /></div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div><label className="block text-sm font-medium mb-1">Tiempo (min) *</label><input type="number" value={form.tiempo_preparacion} onChange={(e)=>ch('tiempo_preparacion',parseInt(e.target.value))} className="input-field" min={1} required /></div>
-        <div><label className="block text-sm font-medium mb-1">Dificultad *</label><select value={form.dificultad} onChange={(e)=>ch('dificultad',e.target.value)} className="input-field">{DIFICULTADES.map((d)=><option key={d.value} value={d.value}>{d.label}</option>)}</select></div>
-        <div><label className="block text-sm font-medium mb-1">Categoría *</label><select value={form.categoria_id} onChange={(e)=>ch('categoria_id',e.target.value)} className="input-field" required><option value="">Seleccionar</option>{categorias.map((c)=><option key={c.id} value={c.id}>{c.nombre}</option>)}</select></div>
-      </div>
-    </div>
+  const tieneNuevas = useMemo(() => fotos.some((f) => f.file), [fotos]);
 
-    <div className="card p-6 space-y-4">
-      <h2 className="text-xl font-bold">Ingredientes</h2>
-      {form.ingredientes.map((ing, i) => <div key={i} className="flex gap-2 items-start">
-        <input type="text" value={ing.nombre} onChange={(e)=>ingCh(i,'nombre',e.target.value)} className="input-field flex-1" placeholder="Ingrediente" />
-        <input type="number" value={ing.cantidad} onChange={(e)=>ingCh(i,'cantidad',e.target.value)} className="input-field w-24" placeholder="Cant." step="0.01" />
-        <select value={ing.unidad} onChange={(e)=>ingCh(i,'unidad',e.target.value)} className="input-field w-36">{UNIDADES_MEDIDA.map((u)=><option key={u.value} value={u.value}>{u.label}</option>)}</select>
-        <button type="button" onClick={() => { if (form.ingredientes.length>1) setForm((s)=>({...s, ingredientes: s.ingredientes.filter((_,j)=>j!==i)})); }} className="p-2 text-red-500"><HiTrash className="w-5 h-5" /></button>
-      </div>)}
-      <Button type="button" variant="outline" size="sm" onClick={() => setForm((s)=>({...s, ingredientes: [...s.ingredientes, {nombre:'',cantidad:'',unidad:'g'}]}))}><HiPlus className="w-4 h-4 mr-1" />Añadir</Button>
-    </div>
-
-    <div className="card p-6 space-y-4">
-      <h2 className="text-xl font-bold">Pasos</h2>
-      {form.pasos.map((p, i) => <div key={i} className="flex gap-2 items-start">
-        <span className="flex-shrink-0 w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900 text-brand-600 flex items-center justify-center font-bold text-sm mt-2">{p.orden}</span>
-        <textarea value={p.descripcion} onChange={(e)=>pasoCh(i,e.target.value)} className="input-field flex-1" rows={2} placeholder={`Paso ${p.orden}`} />
-        <div className="flex flex-col gap-1 mt-2">
-          <button type="button" onClick={() => { if (i===0) return; const n=[...form.pasos]; [n[i],n[i-1]]=[n[i-1],n[i]]; setForm((s)=>({...s, pasos: n.map((x,j)=>({...x,orden:j+1}))})); }} disabled={i===0} className="p-1 text-gray-400 disabled:opacity-30"><HiArrowUp className="w-4 h-4" /></button>
-          <button type="button" onClick={() => { if (i===form.pasos.length-1) return; const n=[...form.pasos]; [n[i],n[i+1]]=[n[i+1],n[i]]; setForm((s)=>({...s, pasos: n.map((x,j)=>({...x,orden:j+1}))})); }} disabled={i===form.pasos.length-1} className="p-1 text-gray-400 disabled:opacity-30"><HiArrowDown className="w-4 h-4" /></button>
+  return (
+    <form onSubmit={submit} noValidate className="space-y-10">
+      <Section title="Lo básico" hint="Lo primero que verá quien encuentre tu receta.">
+        <Field label="Título" error={errors.titulo}>
+          <input type="text" value={form.titulo} onChange={(e) => set('titulo', e.target.value)} className="field" maxLength={200} placeholder="Ej.: Arepas de queso" autoComplete="off" />
+        </Field>
+        <Field label="Descripción" error={errors.descripcion} hint="¿De dónde viene, cuándo la preparas, qué la hace especial?">
+          <textarea value={form.descripcion} onChange={(e) => set('descripcion', e.target.value)} className="field min-h-28 [field-sizing:content]" rows={3} maxLength={2000} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Tiempo (minutos)" error={errors.tiempo_preparacion}>
+            <input type="number" inputMode="numeric" min={1} max={10080} value={form.tiempo_preparacion} onChange={(e) => set('tiempo_preparacion', e.target.value)} className="field tabular" />
+          </Field>
+          <Field label="Dificultad">
+            <Select value={form.dificultad} onChange={(e) => set('dificultad', e.target.value)}>
+              {DIFICULTADES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="Categoría" error={errors.categoria_id}>
+            <Select value={form.categoria_id} onChange={(e) => set('categoria_id', e.target.value)}>
+              <option value="">Elige una</option>
+              {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </Select>
+          </Field>
         </div>
-        <button type="button" onClick={() => { if (form.pasos.length>1) setForm((s)=>({...s, pasos: s.pasos.filter((_,j)=>j!==i).map((x,j)=>({...x,orden:j+1}))})); }} className="p-2 mt-1 text-red-500"><HiTrash className="w-5 h-5" /></button>
-      </div>)}
-      <Button type="button" variant="outline" size="sm" onClick={() => setForm((s)=>({...s, pasos: [...s.pasos, {descripcion:'',orden:s.pasos.length+1}]}))}><HiPlus className="w-4 h-4 mr-1" />Añadir paso</Button>
-    </div>
+      </Section>
 
-    <div className="card p-6 space-y-4">
-      <h2 className="text-xl font-bold">Imágenes</h2>
-      <p className="text-sm text-gray-500">Máximo {MAX_IMAGENES} imágenes (10MB, JPG/PNG/WebP)</p>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        {previews.map((p, i) => <div key={i} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800"><img src={p} alt="" className="w-full h-full object-cover" /><button type="button" onClick={() => { setPreviews((prev)=>prev.filter((_,j)=>j!==i)); setImagenes((prev)=>prev.filter((_,j)=>j!==i)); }} className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full"><HiTrash className="w-3 h-3" /></button></div>)}
-        {previews.length < MAX_IMAGENES && <label className="aspect-square rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex items-center justify-center cursor-pointer hover:border-brand-500"><HiPlus className="w-8 h-8 text-gray-400" /><input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={handleImgs} /></label>}
+      <Section title="Fotos" hint={`Hasta ${MAX_IMAGENES}, de ${MAX_IMAGEN_MB} MB cada una. La primera es la portada.`}>
+        <div
+          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => { e.preventDefault(); setDragOver(false); agregarFotos(e.dataTransfer.files); }}
+          className={`grid grid-cols-2 gap-3 outline-offset-4 sm:grid-cols-3 lg:grid-cols-5 ${dragOver ? 'outline-dashed outline-2 outline-primary' : ''}`}
+        >
+          {fotos.map((f, i) => (
+            <figure key={f.key} className="group relative aspect-square overflow-hidden rounded-card bg-paper-2">
+              <img src={f.url} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+              {i === 0 && <figcaption className="absolute bottom-2 left-2 rounded-full bg-surface/95 px-2.5 py-0.5 text-xs font-bold">Portada</figcaption>}
+              <button type="button" onClick={() => quitarFoto(f.key)} aria-label={`Quitar foto ${i + 1}`} className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-surface/95 text-fg transition-colors duration-short hover:bg-danger hover:text-danger-ink">
+                <HiX className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </figure>
+          ))}
+          {fotos.length < MAX_IMAGENES && (
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              className="flex aspect-square flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-field/60 text-muted transition-colors duration-short hover:border-primary hover:text-primary-text"
+            >
+              <HiOutlinePhotograph className="h-8 w-8" aria-hidden="true" />
+              <span className="px-2 text-center text-sm font-bold">Agregar fotos</span>
+            </button>
+          )}
+        </div>
+        <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" tabIndex={-1} onChange={(e) => { agregarFotos(e.target.files); e.target.value = ''; }} />
+        {errors.fotos && <p className="error-text" role="alert">{errors.fotos}</p>}
+        <p className="text-sm text-muted">También puedes arrastrarlas aquí.</p>
+      </Section>
+
+      <Section title="Ingredientes" hint="Uno por fila, con su cantidad.">
+        <ul className="space-y-3">
+          {form.ingredientes.map((ing, idx) => (
+            <li key={ing.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_10rem_auto]">
+              <input
+                type="text"
+                value={ing.nombre}
+                onChange={(e) => setIng(ing.key, 'nombre', e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); set('ingredientes', [...form.ingredientes, ingVacio()]); } }}
+                className="field col-span-1"
+                placeholder={idx === 0 ? 'Ej.: Harina de maíz' : 'Ingrediente'}
+                aria-label={`Ingrediente ${idx + 1}`}
+                maxLength={200}
+              />
+              <button
+                type="button"
+                onClick={() => form.ingredientes.length > 1 && set('ingredientes', form.ingredientes.filter((i) => i.key !== ing.key))}
+                disabled={form.ingredientes.length === 1}
+                aria-label={`Quitar ingrediente ${idx + 1}`}
+                className="grid h-11 w-11 place-items-center rounded-control text-muted transition-colors duration-short hover:bg-danger-soft hover:text-danger disabled:opacity-30 sm:order-last"
+              >
+                <HiX className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-2 sm:col-start-2 sm:row-start-1 sm:grid-cols-[6rem_10rem]">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  value={SIN_CANTIDAD.includes(ing.unidad) ? '' : ing.cantidad}
+                  disabled={SIN_CANTIDAD.includes(ing.unidad)}
+                  onChange={(e) => setIng(ing.key, 'cantidad', e.target.value)}
+                  className="field tabular disabled:opacity-50"
+                  placeholder="Cant."
+                  aria-label={`Cantidad del ingrediente ${idx + 1}`}
+                />
+                <Select value={ing.unidad} onChange={(e) => setIng(ing.key, 'unidad', e.target.value)} aria-label={`Unidad del ingrediente ${idx + 1}`}>
+                  {UNIDADES_MEDIDA.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+                </Select>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {errors.ingredientes && <p className="error-text" role="alert">{errors.ingredientes}</p>}
+        <Button variant="soft" size="sm" onClick={() => set('ingredientes', [...form.ingredientes, ingVacio()])}>
+          <HiPlus className="h-4 w-4" aria-hidden="true" />Agregar ingrediente
+        </Button>
+      </Section>
+
+      <Section title="Preparación" hint="Un paso por bloque, en el orden en que se cocina.">
+        <ol className="space-y-3">
+          {form.pasos.map((p, idx) => (
+            <li key={p.key} className="flex gap-3">
+              <span className="mt-1.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary font-display font-extrabold text-primary-ink">{idx + 1}</span>
+              <textarea
+                value={p.descripcion}
+                onChange={(e) => setPaso(p.key, e.target.value)}
+                className="field min-h-[4.5rem] flex-1 [field-sizing:content]"
+                rows={2}
+                placeholder={idx === 0 ? 'Ej.: Mezcla la harina con agua tibia y sal hasta formar una masa suave.' : `Paso ${idx + 1}`}
+                aria-label={`Paso ${idx + 1}`}
+                maxLength={2000}
+              />
+              <div className="flex flex-col">
+                <button type="button" onClick={() => moverPaso(idx, -1)} disabled={idx === 0} aria-label={`Subir paso ${idx + 1}`} className="grid h-9 w-9 place-items-center rounded-control text-muted hover:bg-paper-2 hover:text-fg disabled:opacity-30">
+                  <HiArrowUp className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => moverPaso(idx, 1)} disabled={idx === form.pasos.length - 1} aria-label={`Bajar paso ${idx + 1}`} className="grid h-9 w-9 place-items-center rounded-control text-muted hover:bg-paper-2 hover:text-fg disabled:opacity-30">
+                  <HiArrowDown className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => form.pasos.length > 1 && set('pasos', form.pasos.filter((x) => x.key !== p.key))} disabled={form.pasos.length === 1} aria-label={`Quitar paso ${idx + 1}`} className="grid h-9 w-9 place-items-center rounded-control text-muted hover:bg-danger-soft hover:text-danger disabled:opacity-30">
+                  <HiX className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ol>
+        {errors.pasos && <p className="error-text" role="alert">{errors.pasos}</p>}
+        <Button variant="soft" size="sm" onClick={() => set('pasos', [...form.pasos, pasoVacio()])}>
+          <HiPlus className="h-4 w-4" aria-hidden="true" />Agregar paso
+        </Button>
+      </Section>
+
+      <Section title="Video" hint="Opcional. Un enlace de YouTube o un video tuyo en Cloudinary.">
+        <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          <Select value={form.video_tipo} onChange={(e) => set('video_tipo', e.target.value)} aria-label="Origen del video">
+            <option value="youtube">YouTube</option>
+            <option value="cloudinary">Cloudinary</option>
+          </Select>
+          <Field error={errors.video_url}>
+            <input type="url" inputMode="url" value={form.video_url} onChange={(e) => set('video_url', e.target.value)} className="field" placeholder={form.video_tipo === 'youtube' ? 'https://youtu.be/…' : 'https://res.cloudinary.com/…'} aria-label="Enlace del video" />
+          </Field>
+        </div>
+      </Section>
+
+      <div className="sticky bottom-20 z-raised -mx-4 flex items-center justify-end gap-3 border-t border-line bg-paper px-4 py-4 md:bottom-0">
+        {saving && tieneNuevas && (
+          <div className="mr-auto flex min-w-0 flex-1 items-center gap-3" role="status">
+            <span className="h-2 max-w-48 flex-1 overflow-hidden rounded-full bg-paper-3">
+              <span className="block h-full origin-left rounded-full bg-primary transition-transform duration-short" style={{ transform: `scaleX(${progress})` }} />
+            </span>
+            <span className="text-sm text-muted tabular">{progress < 1 ? `Subiendo fotos ${Math.round(progress * 100)} %` : 'Guardando…'}</span>
+          </div>
+        )}
+        <Button variant="ghost" onClick={() => navigate(-1)} disabled={saving}>Cancelar</Button>
+        <Button type="submit" loading={saving} size="lg">{isEditing ? 'Guardar cambios' : 'Publicar receta'}</Button>
       </div>
-    </div>
 
-    <div className="card p-6 space-y-4">
-      <h2 className="text-xl font-bold">Video (Opcional)</h2>
-      <div className="flex gap-2">
-        <select value={form.video_tipo} onChange={(e)=>ch('video_tipo',e.target.value)} className="input-field w-36"><option value="">Sin video</option><option value="youtube">YouTube</option><option value="cloudinary">Cloudinary</option></select>
-        <input type="text" value={form.video_url} onChange={(e)=>ch('video_url',e.target.value)} className="input-field flex-1" placeholder={form.video_tipo==='youtube'?'URL de YouTube':'URL del video'} />
-      </div>
-    </div>
-
-    <div className="flex justify-end gap-3 pb-8">
-      <Button type="button" variant="secondary" onClick={() => navigate(-1)}>Cancelar</Button>
-      <Button type="submit" loading={loading}>{isEditing?'Actualizar':'Publicar'}</Button>
-    </div>
-  </form>;
+      <ConfirmModal
+        isOpen={blocker.state === 'blocked'}
+        onClose={() => blocker.reset?.()}
+        onConfirm={() => blocker.proceed?.()}
+        title="¿Salir sin guardar?"
+        message="Los cambios de esta receta se perderán."
+        confirmText="Salir sin guardar"
+        cancelText="Seguir editando"
+      />
+    </form>
+  );
 }

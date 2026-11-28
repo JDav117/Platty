@@ -1,31 +1,124 @@
-import { useEffect, useState } from 'react';
-import { useAdminStore } from '../store/adminStore';
-import AdminSidebar from '../components/admin/AdminSidebar';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { adminAPI } from '../api';
+import { errorMessage } from '../api/axios';
+import { useAuthStore } from '../store/authStore';
+import AdminLayout, { DataTable } from '../components/admin/AdminLayout';
+import Avatar from '../components/ui/Avatar';
 import Button from '../components/ui/Button';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import Pagination from '../components/ui/Pagination';
-import FadeIn from '../components/ui/FadeIn';
-import { adminAPI } from '../api';
-import { toast } from 'sonner';
+import SearchBar from '../components/ui/SearchBar';
+import { Select } from '../components/ui/Field';
+import { TableSkeleton } from '../components/ui/Skeleton';
+import { formatDate, formatNumber, fullName } from '../utils/formatters';
+
+const LIMIT = 20;
 
 export default function AdminUsers() {
-  const { users, usersTotal, fetchUsers } = useAdminStore();
-  const [page, setPage] = useState(1); const [search, setSearch] = useState(''); const [delId, setDelId] = useState(null);
-  useEffect(() => { fetchUsers({ page, search }); }, [page, search]);
-  const roleChange = async (id, rol) => { try { await adminAPI.updateUserRole(id, rol); toast.success('Rol actualizado'); fetchUsers({ page, search }); } catch { toast.error('Error al actualizar rol'); } };
-  const del = async () => { try { await adminAPI.deleteUser(delId); toast.success('Usuario eliminado'); setDelId(null); fetchUsers({ page, search }); } catch { toast.error('Error al eliminar'); } };
-  return <div className="flex min-h-[calc(100vh-4rem)]"><AdminSidebar /><div className="flex-1 p-6 overflow-y-auto">
-    <FadeIn><h1 className="text-2xl font-bold mb-6">Usuarios</h1></FadeIn>
-    <input type="text" value={search} onChange={(e)=>{setSearch(e.target.value);setPage(1);}} placeholder="Buscar..." className="input-field max-w-md mb-4" />
-    <div className="glass-strong overflow-x-auto rounded-2xl"><table className="w-full text-sm"><thead className="bg-gray-50/50 dark:bg-gray-800/50"><tr><th className="text-left p-3 font-semibold">Nombre</th><th className="text-left p-3 font-semibold">Email</th><th className="text-left p-3 font-semibold">Rol</th><th className="text-left p-3 font-semibold">Estado</th><th className="text-left p-3 font-semibold">Fecha</th><th className="text-left p-3 font-semibold">Acción</th></tr></thead>
-    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">{users.map((u) => <tr key={u.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/50 transition-colors">
-      <td className="p-3 font-medium">{u.nombre1} {u.apellido1}</td><td className="p-3 text-gray-500">{u.email}</td>
-      <td className="p-3"><select value={u.rol} onChange={(e)=>roleChange(u.id, e.target.value)} className="input-field text-xs py-1 w-24"><option value="usuario">Usuario</option><option value="admin">Admin</option></select></td>
-      <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${u.is_active?'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400':'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>{u.is_active?'Activo':'Inactivo'}</span></td>
-      <td className="p-3 text-xs text-gray-500">{new Date(u.created_at).toLocaleDateString()}</td>
-      <td className="p-3"><Button variant="danger" size="sm" onClick={()=>setDelId(u.id)}>Eliminar</Button></td>
-    </tr>)}</tbody></table></div>
-    <Pagination page={page} total={usersTotal} limit={20} onChange={setPage} />
-    <ConfirmModal isOpen={!!delId} onClose={()=>setDelId(null)} onConfirm={del} title="Eliminar Usuario" message="¿Estás seguro? Esta acción es irreversible." />
-  </div></div>;
+  const me = useAuthStore((s) => s.user);
+  const [filters, setFilters] = useState({ search: '', rol: '', estado: '' });
+  const [page, setPage] = useState(1);
+  const [state, setState] = useState({ status: 'loading', data: [], total: 0 });
+  const [confirm, setConfirm] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    setState((s) => ({ ...s, status: s.data.length ? 'refreshing' : 'loading' }));
+    adminAPI.getUsers({ page, limit: LIMIT, ...filters })
+      .then(({ data }) => setState({ status: 'ready', data: data.data, total: data.total }))
+      .catch((err) => setState({ status: 'error', data: [], total: 0, error: errorMessage(err) }));
+  }, [page, filters]);
+
+  useEffect(load, [load]);
+
+  const setFilter = (k, v) => { setFilters((f) => ({ ...f, [k]: v })); setPage(1); };
+
+  const run = async (fn, ok) => {
+    setBusy(true);
+    try { await fn(); toast.success(ok); setConfirm(null); load(); } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
+  };
+
+  const roleChange = (u, rol) => run(() => adminAPI.updateUserRole(u.id, rol), `${fullName(u)} ahora es ${rol === 'admin' ? 'administrador' : 'usuario'}`);
+
+  return (
+    <AdminLayout title="Usuarios" description={state.status === 'ready' ? `${formatNumber(state.total)} cuentas` : undefined}>
+      <div className="mb-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_10rem]">
+        <SearchBar value={filters.search} onSearch={(v) => setFilter('search', v)} placeholder="Nombre o correo" label="Buscar usuarios" />
+        <Select aria-label="Rol" value={filters.rol} onChange={(e) => setFilter('rol', e.target.value)}>
+          <option value="">Todos los roles</option><option value="usuario">Usuarios</option><option value="admin">Administradores</option>
+        </Select>
+        <Select aria-label="Estado" value={filters.estado} onChange={(e) => setFilter('estado', e.target.value)}>
+          <option value="">Todo estado</option><option value="activos">Activas</option><option value="inactivos">Desactivadas</option>
+        </Select>
+      </div>
+
+      {state.status === 'loading' ? <TableSkeleton cols={5} /> : state.status === 'error' ? (
+        <p className="well p-6 text-muted">{state.error} <button type="button" className="link" onClick={load}>Reintentar</button></p>
+      ) : state.data.length === 0 ? (
+        <p className="well p-6 text-muted">Ninguna cuenta coincide con esos filtros.</p>
+      ) : (
+        <DataTable head={['Persona', 'Rol', 'Estado', 'Alta', '']} caption="Usuarios">
+          {state.data.map((u) => {
+            const yo = u.id === me?.id;
+            return (
+              <tr key={u.id} className={state.status === 'refreshing' ? 'opacity-60' : ''}>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <Avatar {...u} size="sm" alt="" />
+                    <div className="min-w-0">
+                      <Link to={`/perfil/${u.id}`} className="block truncate font-bold hover:text-primary-text">{fullName(u)}{yo && <span className="font-medium text-muted"> (tú)</span>}</Link>
+                      <p className="truncate text-muted">{u.email}{!u.email_verified && ' (sin verificar)'}</p>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-4 py-3">
+                  <Select aria-label={`Rol de ${fullName(u)}`} value={u.rol} disabled={yo || busy} onChange={(e) => roleChange(u, e.target.value)} className="w-40 [&_select]:h-9 [&_select]:py-1 [&_select]:text-sm">
+                    <option value="usuario">Usuario</option><option value="admin">Administrador</option>
+                  </Select>
+                </td>
+                <td className="px-4 py-3">
+                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${u.is_active ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>
+                    {u.is_active ? 'Activa' : 'Desactivada'}
+                  </span>
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 text-muted">{formatDate(u.created_at)}</td>
+                <td className="px-4 py-3">
+                  {!yo && (
+                    <div className="flex justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => setConfirm({ tipo: 'estado', u })}>{u.is_active ? 'Desactivar' : 'Activar'}</Button>
+                      <Button size="sm" variant="danger-ghost" onClick={() => setConfirm({ tipo: 'borrar', u })}>Eliminar</Button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
+      )}
+      <Pagination page={page} total={state.total} limit={LIMIT} onChange={setPage} />
+
+      <ConfirmModal
+        isOpen={confirm?.tipo === 'estado'}
+        onClose={() => setConfirm(null)}
+        loading={busy}
+        variant={confirm?.u.is_active ? 'danger' : 'primary'}
+        onConfirm={() => run(() => adminAPI.updateUserStatus(confirm.u.id, !confirm.u.is_active), confirm.u.is_active ? 'Cuenta desactivada' : 'Cuenta activada')}
+        title={confirm?.u.is_active ? `¿Desactivar a ${fullName(confirm?.u)}?` : `¿Activar a ${fullName(confirm?.u)}?`}
+        message={confirm?.u.is_active ? 'Se cerrarán sus sesiones y no podrá entrar hasta que la actives de nuevo.' : 'Podrá volver a iniciar sesión.'}
+        confirmText={confirm?.u.is_active ? 'Desactivar' : 'Activar'}
+      />
+      <ConfirmModal
+        isOpen={confirm?.tipo === 'borrar'}
+        onClose={() => setConfirm(null)}
+        loading={busy}
+        onConfirm={() => run(() => adminAPI.deleteUser(confirm.u.id), 'Usuario eliminado')}
+        title={`¿Eliminar a ${fullName(confirm?.u)}?`}
+        message="Se borran su cuenta, sus recetas con sus fotos, sus comentarios y sus favoritos. No se puede deshacer."
+        confirmText="Eliminar"
+        requireText="ELIMINAR"
+      />
+    </AdminLayout>
+  );
 }

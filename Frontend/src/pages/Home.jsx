@@ -1,41 +1,187 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { HiOutlineEmojiSad, HiOutlineSearch, HiPlus } from 'react-icons/hi';
 import { recipesAPI, categoriesAPI } from '../api';
-import RecipeCard from '../components/recipes/RecipeCard';
+import { errorMessage } from '../api/axios';
+import { RecipeGrid } from '../components/recipes/RecipeCard';
 import SearchBar from '../components/ui/SearchBar';
-import Spinner from '../components/ui/Spinner';
 import EmptyState from '../components/ui/EmptyState';
 import Pagination from '../components/ui/Pagination';
-import FadeIn from '../components/ui/FadeIn';
-import { HiOutlineHome, HiFilter } from 'react-icons/hi';
-import { toast } from 'sonner';
+import Chip from '../components/ui/Chip';
+import Button from '../components/ui/Button';
+import { Select } from '../components/ui/Field';
+import { RecipeGridSkeleton } from '../components/ui/Skeleton';
+import { DIFICULTADES, ORDENES, TIEMPOS } from '../utils/constants';
+import { formatNumber } from '../utils/formatters';
+import useDocumentTitle from '../hooks/useDocumentTitle';
+import { useAuthStore } from '../store/authStore';
+import { categoryStyle } from '../utils/categories';
+import Plate, { Steam } from '../components/ui/Plate';
+import { recipeImage } from '../utils/media';
+import { TbChefHat } from 'react-icons/tb';
+
+const LIMIT = 12;
 
 export default function Home() {
-  const [recipes, setRecipes] = useState([]);
+  useDocumentTitle('Explorar recetas');
+  // Los filtros viven en la URL: se pueden compartir, sobreviven a recargar
+  // y el botón "atrás" vuelve al filtro anterior.
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') || '';
+  const cat = params.get('categoria') || '';
+  const orden = params.get('orden') || 'recientes';
+  const dificultad = params.get('dificultad') || '';
+  const tiempo = params.get('tiempo') || '';
+  const page = Math.max(1, Number(params.get('page')) || 1);
+
+  const user = useAuthStore((s) => s.user);
   const [categorias, setCategorias] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [cat, setCat] = useState('');
-  const [orden, setOrden] = useState('recientes');
+  const [state, setState] = useState({ status: 'loading', recipes: [], total: 0, error: null });
+  const [retry, setRetry] = useState(0);
 
-  useEffect(() => { categoriesAPI.getAll().then(({ data }) => setCategorias(data.data||[])).catch(() => toast.error('Error al cargar categorías')); }, []);
-  useEffect(() => { fetchRecipes(); }, [page, search, cat, orden]);
-
-  const fetchRecipes = async () => {
-    setLoading(true);
-    try { const params = { page, limit: 12 }; if (search) params.search = search; if (cat) params.categoria_id = cat; if (orden !== 'recientes') params.ordenar = orden; const { data } = await recipesAPI.getAll(params); setRecipes(data.data||[]); setTotal(data.total||0); } catch { toast.error('Error al cargar recetas'); setRecipes([]); } finally { setLoading(false); }
+  const update = (cambios, { keepPage = false } = {}) => {
+    const next = new URLSearchParams(params);
+    Object.entries(cambios).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
+    if (!keepPage) next.delete('page');
+    if (next.get('orden') === 'recientes') next.delete('orden');
+    setParams(next, { replace: !('page' in cambios) });
   };
 
-  return <FadeIn><div className="max-w-7xl mx-auto px-4 py-8">
-    <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between mb-8">
-      <h1 className="text-3xl font-bold">Descubre Recetas</h1>
-      <div className="flex flex-wrap gap-2 w-full md:w-auto">
-        <SearchBar onSearch={(v) => { setSearch(v); setPage(1); }} className="flex-1 md:w-64" />
-        <select value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }} className="input-field w-auto"><option value="">Todas</option>{categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>
-        <select value={orden} onChange={(e) => { setOrden(e.target.value); setPage(1); }} className="input-field w-auto"><option value="recientes">Más recientes</option><option value="rating">Mejor calificadas</option><option value="populares">Más populares</option></select>
+  useEffect(() => {
+    categoriesAPI.getAll().then(({ data }) => setCategorias(data.data || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    // Una búsqueda nueva cancela la anterior: la respuesta lenta de "arr" ya
+    // no pisa los resultados de "arroz".
+    const ctrl = new AbortController();
+    setState((s) => ({ ...s, status: 'loading', error: null }));
+    const p = { page, limit: LIMIT };
+    if (q) p.search = q;
+    if (cat) p.categoria_id = cat;
+    if (orden !== 'recientes') p.ordenar = orden;
+    if (dificultad) p.dificultad = dificultad;
+    if (tiempo) p.tiempo_max = tiempo;
+
+    recipesAPI.getAll(p, { signal: ctrl.signal })
+      .then(({ data }) => setState({ status: 'ready', recipes: data.data || [], total: data.total || 0, error: null }))
+      .catch((err) => {
+        if (err.name === 'CanceledError') return;
+        setState({ status: 'error', recipes: [], total: 0, error: errorMessage(err, 'No pudimos cargar las recetas.') });
+      });
+    return () => ctrl.abort();
+  }, [q, cat, orden, dificultad, tiempo, page, retry]);
+
+  const categoriasOrdenadas = useMemo(
+    () => [...categorias].sort((a, b) => (b.total_recetas || 0) - (a.total_recetas || 0) || a.nombre.localeCompare(b.nombre)),
+    [categorias]
+  );
+  const hayFiltros = Boolean(q || cat || dificultad || tiempo || orden !== 'recientes');
+  const categoriaActual = categorias.find((c) => String(c.id) === cat);
+
+  return (
+    <div className="container-page py-8 md:py-12">
+      <header className="warm-wash relative overflow-hidden rounded-tile px-5 py-7 sm:px-8 sm:py-9">
+        {/* Los platos de esta página, servidos en la cabecera. */}
+        <div className="pointer-events-none absolute -bottom-10 right-10 hidden items-end lg:flex" aria-hidden="true">
+          {state.recipes.filter((r) => recipeImage(r)).slice(0, 3).map((r, i) => (
+            <div key={r.id} className={`relative ${i ? '-ml-6' : ''}`} style={{ zIndex: 3 - i }}>
+              {i === 0 && <Steam className="absolute -top-12 left-1/2 h-12 w-20 -translate-x-1/2 text-brand-300" />}
+              <Plate
+                src={recipeImage(r, 300)}
+                rim="border-[0.4rem]"
+                className={`mesa-plato aspect-square shadow-lift ${i ? 'w-24 lg:w-28' : 'w-32 lg:w-40'}`}
+                style={{ animationDelay: `${i * 90}ms` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="relative flex flex-wrap items-end justify-between gap-4">
+          <div>
+            {!categoriaActual && user?.nombre1 && <p className="font-bold text-primary-text">Hola, {user.nombre1}</p>}
+            <h1 className="mt-1 text-3xl md:text-5xl">{categoriaActual ? categoriaActual.nombre : '¿Qué cocinamos hoy?'}</h1>
+            <p className="mt-2 font-bold text-muted" aria-live="polite">
+              {state.status === 'ready' && hayFiltros && (state.total === 1 ? '1 receta' : `${formatNumber(state.total)} recetas`)}
+              {state.status === 'ready' && q && <> para “{q}”</>}
+              {state.status === 'loading' && 'Buscando…'}
+            </p>
+          </div>
+          <Button as={Link} to="/crear-receta" size="sm" className="md:hidden">
+            <HiPlus className="h-4 w-4" aria-hidden="true" />Publicar
+          </Button>
+        </div>
+      </header>
+
+      <div className="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <SearchBar value={q} onSearch={(v) => update({ q: v })} placeholder="Busca por plato, ingrediente o categoría" label="Buscar recetas" busy={state.status === 'loading'} />
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <Select aria-label="Ordenar por" value={orden} onChange={(e) => update({ orden: e.target.value })}>
+            {ORDENES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </Select>
+          <Select aria-label="Dificultad" value={dificultad} onChange={(e) => update({ dificultad: e.target.value })}>
+            <option value="">Toda dificultad</option>
+            {DIFICULTADES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+          </Select>
+          <Select aria-label="Tiempo de preparación" value={tiempo} onChange={(e) => update({ tiempo: e.target.value })}>
+            {TIEMPOS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </Select>
+        </div>
+      </div>
+
+      {categoriasOrdenadas.length > 0 && (
+        <div className="-mx-4 mt-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <div className="flex gap-2" role="group" aria-label="Filtrar por categoría">
+            <Chip active={!cat} icon={TbChefHat} onClick={() => update({ categoria: '' })}>Todas</Chip>
+            {categoriasOrdenadas.map((c) => (
+              <Chip key={c.id} active={cat === String(c.id)} icon={categoryStyle(c).icon} onClick={() => update({ categoria: cat === String(c.id) ? '' : String(c.id) })}>
+                {c.nombre}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-8">
+        {state.status === 'loading' && <RecipeGridSkeleton count={8} />}
+
+        {state.status === 'error' && (
+          <EmptyState
+            icon={HiOutlineEmojiSad}
+            title="No pudimos cargar las recetas"
+            message={state.error}
+            action={<Button onClick={() => setRetry((r) => r + 1)}>Intentar de nuevo</Button>}
+          />
+        )}
+
+        {state.status === 'ready' && state.recipes.length === 0 && (
+          hayFiltros ? (
+            <EmptyState
+              icon={HiOutlineSearch}
+              title="Nada con esos filtros"
+              message={q ? `No encontramos recetas para “${q}”. Prueba con otro ingrediente o quita algún filtro.` : 'Quita algún filtro para ver más recetas.'}
+              action={<Button variant="secondary" onClick={() => setParams({}, { replace: true })}>Quitar filtros</Button>}
+            />
+          ) : (
+            <EmptyState
+              title="Todavía no hay recetas"
+              message="La comunidad está empezando. La primera receta puede ser la tuya."
+              action={<Button as={Link} to="/crear-receta">Publicar una receta</Button>}
+            />
+          )
+        )}
+
+        {state.status === 'ready' && state.recipes.length > 0 && (
+          <>
+            <RecipeGrid recipes={state.recipes} />
+            <Pagination
+              page={page}
+              total={state.total}
+              limit={LIMIT}
+              onChange={(p) => { update({ page: String(p) }, { keepPage: true }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            />
+          </>
+        )}
       </div>
     </div>
-    {loading ? <Spinner className="py-20" /> : recipes.length === 0 ? <EmptyState icon={HiOutlineHome} title="No hay recetas" message={search?`No se encontraron "${search}"`:'Aún no hay recetas'} /> : <><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">{recipes.map((r, i) => <RecipeCard key={r.id} recipe={r} index={i} />)}</div><Pagination page={page} total={total} limit={12} onChange={setPage} /></>}
-  </div></FadeIn>;
+  );
 }

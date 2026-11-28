@@ -1,9 +1,16 @@
 import { HiOutlineInbox } from 'react-icons/hi';
-export default function EmptyState({ icon: Icon = HiOutlineInbox, title, message, action }) {
-  return <div className="flex flex-col items-center justify-center py-16 text-center">
-    <Icon className="w-16 h-16 text-gray-300 dark:text-gray-600 mb-4" />
-    <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-1">{title}</h3>
-    {message && <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 max-w-sm">{message}</p>}
-    {action}
-  </div>;
+
+// Qué está vacío, por qué importa y una acción para llenarlo. El ícono va
+// servido en un plato vacío: el mismo motivo de la portada y la 404.
+export default function EmptyState({ icon: Icon = HiOutlineInbox, title, message, action, className = '' }) {
+  return (
+    <div className={`well flex flex-col items-center px-6 py-12 text-center sm:py-14 ${className}`}>
+      <span className="mesa-plato mb-5 grid h-24 w-24 place-items-center rounded-full border-[0.6rem] border-surface bg-cream-200 text-primary-text shadow-card dark:bg-paper-3">
+        <Icon className="h-8 w-8" aria-hidden="true" />
+      </span>
+      <h2 className="text-2xl">{title}</h2>
+      {message && <p className="mt-2 max-w-sm text-muted">{message}</p>}
+      {action && <div className="mt-6">{action}</div>}
+    </div>
+  );
 }

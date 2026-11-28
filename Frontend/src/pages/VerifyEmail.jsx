@@ -1,113 +1,129 @@
-import { useState, useRef, useEffect } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../store/authStore';
-import Button from '../components/ui/Button';
-import FadeIn from '../components/ui/FadeIn';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { useAuthStore } from '../store/authStore';
+import { errorMessage } from '../api/axios';
+import Button from '../components/ui/Button';
+import AuthShell, { FormError } from '../components/auth/AuthShell';
+import useDocumentTitle from '../hooks/useDocumentTitle';
 
+const ESPERA = 60;
+
+// Un solo campo con autocomplete="one-time-code": el teléfono sugiere el
+// código del correo o SMS y pegarlo funciona. Seis cajitas separadas rompían
+// el autocompletado y el pegado en varios navegadores.
 export default function VerifyEmail() {
+  useDocumentTitle('Verifica tu correo');
   const [params] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
-  const { verifyOtp, resendOtp, user } = useAuthStore();
+  const verifyOtp = useAuthStore((s) => s.verifyOtp);
+  const resendOtp = useAuthStore((s) => s.resendOtp);
+  const user = useAuthStore((s) => s.user);
   const email = params.get('email') || '';
-  const [code, setCode] = useState(['', '', '', '', '', '']);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [resending, setResending] = useState(false);
-  const inputs = useRef([]);
+  const [espera, setEspera] = useState(0);
+  const inputRef = useRef(null);
+  const formRef = useRef(null);
+  const hintId = useId();
+  const inputId = useId();
 
-  if (user) { navigate('/'); return null; }
+  // Quien llega desde el login sin verificar recibe un código nuevo.
+  useEffect(() => {
+    if (location.state?.reenviar && email) {
+      resendOtp(email).then(() => setEspera(ESPERA)).catch(() => {});
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleChange = (i, v) => {
-    if (v.length > 1) return;
-    const newCode = [...code];
-    newCode[i] = v;
-    setCode(newCode);
-    if (v && i < 5) inputs.current[i + 1]?.focus();
-  };
+  useEffect(() => {
+    if (espera <= 0) return undefined;
+    const t = setTimeout(() => setEspera((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [espera]);
 
-  const handleKeyDown = (i, e) => {
-    if (e.key === 'Backspace' && !code[i] && i > 0) inputs.current[i - 1]?.focus();
-  };
+  if (user?.email_verified !== false && user) return <Navigate to="/explorar" replace />;
+  if (!email) return <Navigate to="/register" replace />;
 
-  const submit = async () => {
-    const fullCode = code.join('');
-    if (fullCode.length !== 6) { toast.error('Ingresa el código de 6 dígitos'); return; }
+  const submit = async (e) => {
+    e?.preventDefault();
+    if (!/^\d{6}$/.test(code)) { setError('El código tiene 6 dígitos.'); inputRef.current?.focus(); return; }
     setLoading(true);
+    setError('');
     try {
-      await verifyOtp({ email, code: fullCode });
-      toast.success('¡Correo verificado!');
-      navigate('/');
+      const data = await verifyOtp({ email, code });
+      if (data.alreadyVerified) {
+        toast.success('Tu correo ya estaba verificado. Inicia sesión.');
+        navigate('/login', { replace: true });
+        return;
+      }
+      toast.success('Correo verificado. Bienvenido a Platty.');
+      navigate('/explorar', { replace: true });
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Código incorrecto');
-      setCode(['', '', '', '', '', '']);
-      inputs.current[0]?.focus();
-    } finally {
+      setError(err.response?.data?.code === 'OTP_EXHAUSTED'
+        ? 'Demasiados intentos con este código. Pide uno nuevo abajo.'
+        : errorMessage(err, 'El código no es correcto o ya venció.'));
+      setCode('');
       setLoading(false);
+      inputRef.current?.focus();
     }
   };
 
-  const handleResend = async () => {
-    setResending(true);
+  const resend = async () => {
     try {
       await resendOtp(email);
-      toast.success('Código reenviado');
-    } catch {
-      toast.error('Error al reenviar');
-    } finally {
-      setResending(false);
-    }
-  };
-
-  const handlePaste = (e) => {
-    const text = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
-    if (text.length === 6) {
-      setCode(text.split(''));
-      inputs.current[5]?.focus();
+      setEspera(ESPERA);
+      setError('');
+      toast.success('Te enviamos un código nuevo.');
+    } catch (err) {
+      toast.error(errorMessage(err, 'No pudimos reenviar el código.'));
     }
   };
 
   return (
-    <FadeIn>
-      <div className="min-h-[80vh] flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-sm">
-          <div className="flex items-center justify-center gap-2 mb-8">
-            <img src="/Platty-Logo.png" alt="Platty" className="h-10 w-10" />
-            <h1 className="text-3xl font-bold wordmark">Platty</h1>
-          </div>
-          <div className="glass-strong p-8 rounded-2xl text-center space-y-6">
-            <div>
-              <h2 className="text-xl font-bold mb-2">Verifica tu correo</h2>
-              <p className="text-sm text-gray-500">Hemos enviado un código de 6 dígitos a</p>
-              <p className="text-sm font-medium text-brand-600">{email}</p>
-            </div>
-            <div className="flex justify-center gap-2" onPaste={handlePaste}>
-              {code.map((d, i) => (
-                <input
-                  key={i}
-                  ref={(el) => (inputs.current[i] = el)}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={1}
-                  value={d}
-                  onChange={(e) => handleChange(i, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(i, e)}
-                  className="w-12 h-14 text-center text-xl font-bold input-field"
-                />
-              ))}
-            </div>
-            <Button className="w-full" loading={loading} onClick={submit}>
-              Verificar
-            </Button>
-            <button
-              onClick={handleResend}
-              disabled={resending}
-              className="text-sm text-brand-600 hover:underline disabled:text-gray-400"
-            >
-              {resending ? 'Reenviando...' : 'Reenviar código'}
-            </button>
-          </div>
+    <AuthShell
+      title="Revisa tu correo"
+      subtitle={<>Enviamos un código de 6 dígitos a <strong className="text-fg">{email}</strong>.</>}
+      footer={<>¿Correo equivocado? <Link to="/register" className="link">Vuelve a registrarte</Link></>}
+    >
+      <form ref={formRef} onSubmit={submit} className="space-y-5">
+        <FormError>{error}</FormError>
+        <div>
+          <label htmlFor={inputId} className="label">Código de verificación</label>
+          <p id={hintId} className="mb-2 text-sm text-muted">Vence en 10 minutos. Revisa también la carpeta de spam.</p>
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="\d{6}"
+            maxLength={6}
+            value={code}
+            onChange={(e) => {
+              const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+              setCode(v);
+              setError('');
+              // Con el sexto dígito (tecleado o autocompletado) se envía solo.
+              if (v.length === 6) setTimeout(() => formRef.current?.requestSubmit(), 0);
+            }}
+            aria-describedby={hintId}
+            aria-invalid={error ? 'true' : undefined}
+            className="field h-16 text-center font-display text-3xl font-extrabold tracking-[0.5em] tabular"
+            autoFocus
+            required
+          />
         </div>
-      </div>
-    </FadeIn>
+        <Button type="submit" size="lg" className="w-full" loading={loading}>Verificar</Button>
+      </form>
+      <p className="mt-6 text-center text-muted" aria-live="polite">
+        {espera > 0 ? (
+          <>Puedes pedir otro código en <span className="font-bold tabular">{espera}</span> s</>
+        ) : (
+          <>¿No te llegó? <button type="button" onClick={resend} className="link">Enviar otro código</button></>
+        )}
+      </p>
+    </AuthShell>
   );
 }

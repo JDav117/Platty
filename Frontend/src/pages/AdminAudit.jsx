@@ -1,27 +1,80 @@
 import { useEffect, useState } from 'react';
-import { useAdminStore } from '../store/adminStore';
-import AdminSidebar from '../components/admin/AdminSidebar';
+import { adminAPI } from '../api';
+import { errorMessage } from '../api/axios';
+import AdminLayout, { DataTable } from '../components/admin/AdminLayout';
 import Pagination from '../components/ui/Pagination';
-import FadeIn from '../components/ui/FadeIn';
+import { Select } from '../components/ui/Field';
+import { TableSkeleton } from '../components/ui/Skeleton';
+import { formatDateTime, formatNumber } from '../utils/formatters';
+
+const LIMIT = 30;
+const ACCION = {
+  CREATE: { label: 'Creó', cls: 'bg-success-soft text-success' },
+  UPDATE: { label: 'Editó', cls: 'bg-primary-soft text-primary-text' },
+  DELETE: { label: 'Eliminó', cls: 'bg-danger-soft text-danger' },
+};
+const ENTIDAD = { usuarios: 'Usuario', recetas: 'Receta', categorias: 'Categoría' };
+
+// Resume los detalles guardados en una frase legible.
+const detalle = (a) => {
+  const d = a.detalles || {};
+  if (d.titulo) return d.titulo;
+  if (d.nombre) return d.nombre;
+  if (d.nuevo_rol) return `${d.email || ''} pasó a ${d.nuevo_rol === 'admin' ? 'administrador' : 'usuario'}`.trim();
+  if (typeof d.is_active === 'boolean') return `${d.email || ''} ${d.is_active ? 'activada' : 'desactivada'}`.trim();
+  if (d.email) return d.email;
+  return '';
+};
 
 export default function AdminAudit() {
-  const { auditLog, auditTotal, fetchAuditLog } = useAdminStore();
-  const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ accion: '', entidad: '' });
-  useEffect(() => { fetchAuditLog({ page, ...filters }); }, [page, filters]);
+  const [page, setPage] = useState(1);
+  const [state, setState] = useState({ status: 'loading', data: [], total: 0 });
 
-  return <div className="flex min-h-[calc(100vh-4rem)]"><AdminSidebar /><div className="flex-1 p-6 overflow-y-auto">
-    <FadeIn><h1 className="text-2xl font-bold mb-6">Auditoría</h1></FadeIn>
-    <div className="flex gap-3 mb-4">
-      <select value={filters.accion} onChange={(e)=>{setFilters({...filters, accion: e.target.value});setPage(1);}} className="input-field w-auto"><option value="">Todas</option><option value="CREATE">CREATE</option><option value="UPDATE">UPDATE</option><option value="DELETE">DELETE</option></select>
-      <select value={filters.entidad} onChange={(e)=>{setFilters({...filters, entidad: e.target.value});setPage(1);}} className="input-field w-auto"><option value="">Todas</option><option value="usuarios">Usuarios</option><option value="recetas">Recetas</option><option value="categorias">Categorías</option></select>
-    </div>
-    <div className="glass-strong overflow-x-auto rounded-2xl"><table className="w-full text-sm"><thead className="bg-gray-50/50 dark:bg-gray-800/50"><tr><th className="text-left p-3 font-semibold">Fecha</th><th className="text-left p-3 font-semibold">Usuario</th><th className="text-left p-3 font-semibold">Acción</th><th className="text-left p-3 font-semibold">Entidad</th><th className="text-left p-3 font-semibold">ID</th><th className="text-left p-3 font-semibold">IP</th></tr></thead>
-    <tbody className="divide-y divide-gray-200 dark:divide-gray-700 font-mono text-xs">{auditLog.map((a) => <tr key={a.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/50 transition-colors">
-      <td className="p-3">{new Date(a.created_at).toLocaleString()}</td><td className="p-3">{a.usuario_nombre||'—'}</td>
-      <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${a.accion==='DELETE'?'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400':a.accion==='CREATE'?'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400':'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'}`}>{a.accion}</span></td>
-      <td className="p-3">{a.entidad}</td><td className="p-3 text-gray-500">{a.entidad_id||'—'}</td><td className="p-3 text-gray-400">{a.ip||'—'}</td>
-    </tr>)}</tbody></table></div>
-    <Pagination page={page} total={auditTotal} limit={30} onChange={setPage} />
-  </div></div>;
+  useEffect(() => {
+    let vivo = true;
+    setState((s) => ({ ...s, status: s.data.length ? 'refreshing' : 'loading' }));
+    adminAPI.getAuditLog({ page, limit: LIMIT, ...filters })
+      .then(({ data }) => vivo && setState({ status: 'ready', data: data.data, total: data.total }))
+      .catch((err) => vivo && setState({ status: 'error', data: [], total: 0, error: errorMessage(err) }));
+    return () => { vivo = false; };
+  }, [page, filters]);
+
+  const setFilter = (k, v) => { setFilters((f) => ({ ...f, [k]: v })); setPage(1); };
+
+  return (
+    <AdminLayout title="Auditoría" description={state.status === 'ready' ? `${formatNumber(state.total)} movimientos registrados` : 'Quién cambió qué, y cuándo.'}>
+      <div className="mb-4 flex flex-wrap gap-3">
+        <Select aria-label="Acción" value={filters.accion} onChange={(e) => setFilter('accion', e.target.value)} className="w-44">
+          <option value="">Toda acción</option><option value="CREATE">Creaciones</option><option value="UPDATE">Ediciones</option><option value="DELETE">Eliminaciones</option>
+        </Select>
+        <Select aria-label="Entidad" value={filters.entidad} onChange={(e) => setFilter('entidad', e.target.value)} className="w-44">
+          <option value="">Todo tipo</option><option value="usuarios">Usuarios</option><option value="recetas">Recetas</option><option value="categorias">Categorías</option>
+        </Select>
+      </div>
+
+      {state.status === 'loading' ? <TableSkeleton cols={5} /> : state.status === 'error' ? (
+        <p className="well p-6 text-muted">{state.error}</p>
+      ) : state.data.length === 0 ? (
+        <p className="well p-6 text-muted">No hay movimientos con esos filtros.</p>
+      ) : (
+        <DataTable head={['Fecha', 'Quién', 'Acción', 'Sobre', 'IP']} caption="Registro de auditoría">
+          {state.data.map((a) => (
+            <tr key={a.id} className={state.status === 'refreshing' ? 'opacity-60' : ''}>
+              <td className="whitespace-nowrap px-4 py-3 tabular text-muted">{formatDateTime(a.created_at)}</td>
+              <td className="px-4 py-3 font-bold">{a.usuario_nombre}</td>
+              <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${ACCION[a.accion]?.cls || ''}`}>{ACCION[a.accion]?.label || a.accion}</span></td>
+              <td className="px-4 py-3">
+                <span className="font-bold">{ENTIDAD[a.entidad] || a.entidad}</span>
+                {a.entidad_id && <span className="text-muted tabular"> n.º {a.entidad_id}</span>}
+                {detalle(a) && <p className="max-w-xs truncate text-muted">{detalle(a)}</p>}
+              </td>
+              <td className="px-4 py-3 text-muted tabular">{a.ip || 'Sin dato'}</td>
+            </tr>
+          ))}
+        </DataTable>
+      )}
+      <Pagination page={page} total={state.total} limit={LIMIT} onChange={setPage} />
+    </AdminLayout>
+  );
 }
