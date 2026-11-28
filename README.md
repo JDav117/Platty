@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://github.com/JDav117/Platty">
-    <img src="Frontend/public/Platty-Logo.png" alt="Platty Logo" width="120" height="120" style="animation: float 3s ease-in-out infinite; display: inline-block;">
+    <img src="Frontend/public/platty_naranja_apetito.png" alt="Platty Logo" width="120" style="animation: float 3s ease-in-out infinite; display: inline-block;">
   </a>
 
   <h1 align="center" style="font-size: 2.5rem; font-weight: 800; background: linear-gradient(135deg, #FEC021, #C68F26); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">Platty</h1>
@@ -63,8 +63,11 @@
 - **Restricción de dominios** de email (solo Gmail, Hotmail, Outlook, etc.)
 - **Recetas CRUD** con imágenes, ingredientes y pasos detallados
 - **Galería de imágenes** vía Cloudinary
-- **Búsqueda en tiempo real** con debounce
-- **Filtros por categoría** y ordenamiento (recientes, mejor calificadas, populares)
+- **Búsqueda en tiempo real** con debounce y filtros en la URL (categoría, dificultad, tiempo, orden)
+- **Modo cocina**: un paso a la vez en letra grande, con la pantalla encendida (Screen Wake Lock)
+- **Ingredientes y pasos marcables** mientras cocinas
+- **Perfiles públicos** con estadísticas reales (recetas, veces guardadas, promedio)
+- **Compartir** con la hoja nativa del teléfono o copiando el enlace
 - **Calificaciones** (1-5 estrellas) y **comentarios** anidados
 - **Favoritos** para guardar recetas
 - **Perfiles de usuario** con avatar y estadísticas
@@ -73,7 +76,7 @@
 - **Auditoría** de acciones CRUD
 - **Modo oscuro** / claro
 - **Diseño responsive** (mobile-first con BottomNav)
-- **Paleta de colores dorada** personalizada
+- **Identidad "naranja apetito"** (del logo `platty_naranja_apetito.png`): naranja + ámbar, azul noche y petróleo como contraste; íconos y colores por categoría; tipografía Gabarito + Manrope; animaciones ligeras solo con CSS (vapor en la portada, aparición al hacer scroll, transiciones de vista) que se apagan con "reducir movimiento"
 
 ## Stack Tecnológico
 
@@ -83,13 +86,14 @@
 |------------|---------|-----------|
 | [React](https://react.dev/) | 19.0 | UI framework |
 | [Vite](https://vitejs.dev/) | 6.4 | Build tool / bundler |
-| [Tailwind CSS](https://tailwindcss.com/) | 4 | Estilos utilitarios |
+| [Tailwind CSS](https://tailwindcss.com/) | 3.4 | Estilos utilitarios sobre tokens OKLCH |
 | [Zustand](https://github.com/pmndrs/zustand) | — | Estado global persistente |
 | [React Router](https://reactrouter.com/) | 7 | Enrutamiento SPA |
 | [Axios](https://axios-http.com/) | — | HTTP client |
 | [sonner](https://sonner.emilkowal.ski/) | — | Notificaciones toast |
 | [react-icons](https://react-icons.github.io/react-icons/) | — | Iconos SVG |
-| [formkit/auto-animate](https://auto-animate.formkit.com/) | — | Animaciones |
+| [Recharts](https://recharts.org/) | 2 | Gráficas del panel (carga diferida) |
+| [Fontsource](https://fontsource.org/) | 5 | Gabarito y Manrope alojadas localmente |
 
 ### Backend
 
@@ -100,17 +104,17 @@
 | [Supabase JS](https://supabase.com/docs/reference/javascript) | 2.49 | Cliente PostgreSQL |
 | [Passport](http://www.passportjs.org/) | — | Google OAuth |
 | [JWT](https://jwt.io/) | — | Autenticación Bearer |
-| [bcrypt](https://github.com/kelektiv/node.bcrypt.js) | 5.1 | Hash de contraseñas |
+| [bcrypt](https://github.com/kelektiv/node.bcrypt.js) | 6 | Hash de contraseñas (12 rondas) |
 | [Nodemailer](https://nodemailer.com/) | — | Envío de emails (OTP, recuperación) |
 | [Cloudinary](https://cloudinary.com/) | 2.5 | Almacenamiento de imágenes |
-| [Multer](https://github.com/expressjs/multer) | 1.4 | Upload de archivos |
+| [Multer](https://github.com/expressjs/multer) | 2 | Upload de archivos (con verificación de firma) |
 | [Joi](https://joi.dev/) | 17.13 | Validación de schemas |
 | [Morgan](https://github.com/expressjs/morgan) | — | Logging HTTP |
 | [Helmet](https://helmetjs.github.io/) | 8 | Seguridad HTTP headers |
 | [Express Rate Limit](https://github.com/express-rate-limit/express-rate-limit) | 7 | Rate limiting |
 | [PDFKit](https://pdfkit.org/) | — | Generación de PDF |
 | [ExcelJS](https://github.com/exceljs/exceljs) | — | Exportación Excel |
-| [UUID](https://github.com/uuidjs/uuid) | 11 | IDs únicos |
+| [compression](https://github.com/expressjs/compression) | 1.8 | Compresión de respuestas |
 
 ### Base de Datos
 
@@ -122,7 +126,7 @@
 ## Estructura del Proyecto
 
 ```
-YUM YUM/
+Platty/
 ├── Backend/                      # API REST (Express + Supabase)
 │   ├── src/
 │   │   ├── config/               # Configuraciones (db, cloudinary, passport)
@@ -196,7 +200,13 @@ npm install
 Copia el archivo de variables de entorno y completa los valores:
 
 ```bash
-cp .env.example .env   # Si existe, o crea manualmente
+cp .env.example .env
+```
+
+Pruebas del backend (no tocan la base):
+
+```bash
+cd Backend && npm test
 ```
 
 <hr>
@@ -225,6 +235,18 @@ cp .env.example .env   # Si existe, o crea manualmente
 | `GOOGLE_CLIENT_ID` | Google OAuth Client ID | Para Google login |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth Client Secret | Para Google login |
 | `GOOGLE_CALLBACK_URL` | Google OAuth callback | Para Google login |
+| `NODE_ENV` | `development` o `production` | No |
+| `CORS_ORIGINS` | Orígenes extra permitidos, separados por coma | No |
+| `TRUST_PROXY` | Saltos de proxy (p. ej. `1` en Render/Railway) para ver la IP real | En producción |
+
+El servidor valida estas variables al arrancar y se detiene si falta alguna obligatoria. Sin un `GOOGLE_CLIENT_ID` real (termina en `.apps.googleusercontent.com`) el botón de Google se oculta.
+
+### Frontend (`Frontend/.env`)
+
+| Variable | Descripción |
+|----------|-------------|
+| `VITE_API_URL` | URL de la API en producción (en desarrollo se usa el proxy `/api`) |
+| `VITE_PROXY_TARGET` | Destino del proxy de desarrollo (default `http://127.0.0.1:3000`) |
 
 <hr>
 
@@ -237,6 +259,12 @@ Platty usa **Supabase Cloud** como base de datos PostgreSQL. Las migraciones se 
 1. **`202606140001_create_tables.sql`** — Tablas principales: usuarios, categorías, recetas, ingredientes, pasos, imágenes, ratings, comentarios, favoritos, auditoría + vista `recetas_stats`
 2. **`202606140002_functions.sql`** — Funciones RPC: `increment_token_version`, `get_monthly_counts`
 3. **`202606160001_otp_verification.sql`** — Columnas OTP: `email_verified`, `otp_code`, `otp_expires`
+4. **`202609110001_fix_recetas_stats_view.sql`** — Columnas faltantes en la vista `recetas_stats`
+5. **`202611270001_security_hardening.sql`** — Activa RLS en todas las tablas, `security_invoker` en la vista, restringe las funciones al `service_role`, agrega `get_top_creators` e índices
+
+> **Aplica la migración 5 en tu proyecto de Supabase** (SQL Editor o `supabase db push`). Sin RLS, cualquiera con la anon key podía leer la tabla `usuarios` completa por la API REST de Supabase. El backend usa la service key y no se ve afectado. Si la migración aún no está aplicada, el dashboard cae a un conteo alternativo y sigue funcionando.
+>
+> La migración inicial siembra `admin@platty.app` con la contraseña `admin123`: cámbiala. El servidor avisa en cada arranque mientras siga siendo esa.
 
 ### Esquema
 
@@ -252,7 +280,7 @@ auditoria (log de acciones)
 
 ### Vistas
 
-- `recetas_stats`: Vista materializada con métricas agregadas (rating promedio, total comentarios, favoritos, etc.)
+- `recetas_stats`: Vista con métricas agregadas (rating promedio, total comentarios, favoritos, etc.)
 
 <hr>
 
@@ -269,13 +297,17 @@ Platty implementa tres sistemas de autenticación:
 ### 2. Inicio de Sesión Local
 - Login con email y contraseña
 - Se verifica si el email está confirmado antes de permitir el acceso
-- JWT con refresh token (24h / 7d)
+- JWT con refresh token (24h / 7d); el frontend renueva la sesión sola al vencer el token
+- Tras 5 códigos OTP fallidos el código se anula y hay que pedir otro
+- Los tokens de recuperación se guardan como hash SHA-256
 
 ### 3. Google OAuth
 - Login con un clic usando cuenta de Google
 - No requiere verificación OTP (Google ya verificó el email)
 - Crea el usuario automáticamente si no existe
 - Actualiza el avatar si no tiene uno
+- Los tokens vuelven en el fragmento de la URL (`#`), que no viaja a ningún servidor
+- Una cuenta creada con Google puede fijar una contraseña desde Perfil > Seguridad
 
 <hr>
 
@@ -295,6 +327,8 @@ Platty implementa tres sistemas de autenticación:
 | `GET` | `/api/auth/google/callback` | Callback Google OAuth |
 | `POST` | `/api/auth/forgot-password` | Solicitar recuperación |
 | `POST` | `/api/auth/reset-password` | Restablecer contraseña |
+| `GET` | `/api/auth/providers` | Proveedores de login disponibles |
+| `GET` | `/api/health` | Salud del servicio (no toca la base) |
 
 ### Usuarios
 
@@ -305,6 +339,9 @@ Platty implementa tres sistemas de autenticación:
 | `PUT` | `/api/users/avatar` | Actualizar avatar |
 | `PUT` | `/api/users/password` | Cambiar contraseña |
 | `POST` | `/api/users/deactivate` | Desactivar cuenta |
+| `POST` | `/api/users/close-sessions` | Cerrar las demás sesiones |
+| `DELETE` | `/api/users/account` | Eliminar cuenta (pide contraseña y `ELIMINAR`) |
+| `GET` | `/api/users/:id/public` | Perfil público con estadísticas |
 
 ### Recetas
 
@@ -314,7 +351,7 @@ Platty implementa tres sistemas de autenticación:
 | `GET` | `/api/recipes/:slug` | Detalle (con imágenes, pasos, ingredientes) |
 | `GET` | `/api/recipes/user/:id` | Recetas por usuario |
 | `POST` | `/api/recipes` | Crear (multipart) |
-| `PUT` | `/api/recipes/:id` | Actualizar |
+| `PUT` | `/api/recipes/:id` | Actualizar (`imagenes_conservar` indica qué fotos quedan) |
 | `DELETE` | `/api/recipes/:id` | Eliminar |
 
 ### Interacciones
@@ -330,7 +367,7 @@ Platty implementa tres sistemas de autenticación:
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | `GET` | `/api/admin/dashboard` | Dashboard con métricas |
-| CRUD | `/api/admin/users` | Gestión de usuarios |
+| CRUD | `/api/admin/users` | Gestión de usuarios (`PUT /:id/rol`, `PUT /:id/estado`) |
 | CRUD | `/api/admin/recipes` | Gestión de recetas |
 | CRUD | `/api/admin/categories` | Gestión de categorías |
 | `GET` | `/api/admin/audit` | Log de auditoría |
@@ -350,7 +387,7 @@ cd Backend && npm run dev
 cd Frontend && npm run dev
 ```
 
-El frontend corre en `http://localhost:5173` con proxy al backend en `http://localhost:3000`.
+El frontend corre en `http://localhost:5173` con proxy al backend en `http://127.0.0.1:3000`. Si ese puerto está ocupado (por ejemplo, por un contenedor de Docker), arranca el backend con `PORT=3099` y el frontend con `VITE_PROXY_TARGET=http://127.0.0.1:3099`.
 
 ### Producción
 
