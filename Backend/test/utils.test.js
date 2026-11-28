@@ -110,3 +110,40 @@ test('firmaValida reconoce imágenes por sus primeros bytes', () => {
   assert.equal(firmaValida(webp), true);
   assert.equal(firmaValida(exe), false);
 });
+
+test('isCloudinaryConfigured rechaza los valores de ejemplo del .env', () => {
+  const { isCloudinaryConfigured } = require('../src/config/env');
+  const antes = { ...process.env };
+  try {
+    Object.assign(process.env, { CLOUDINARY_CLOUD_NAME: 'your_cloud_name', CLOUDINARY_API_KEY: 'your_api_key', CLOUDINARY_API_SECRET: 'your_api_secret' });
+    assert.equal(isCloudinaryConfigured(), false);
+    Object.assign(process.env, { CLOUDINARY_CLOUD_NAME: 'platty', CLOUDINARY_API_KEY: '123456789012345', CLOUDINARY_API_SECRET: 'abcDEF123' });
+    assert.equal(isCloudinaryConfigured(), true);
+    process.env.CLOUDINARY_API_SECRET = '';
+    assert.equal(isCloudinaryConfigured(), false);
+  } finally {
+    for (const k of ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']) {
+      if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k];
+    }
+  }
+});
+
+test('uploadToCloudinary sin configurar responde 503 con mensaje para el usuario', async () => {
+  const { uploadToCloudinary } = require('../src/middlewares/upload');
+  const { serverError } = require('../src/utils/helpers');
+  const antes = process.env.CLOUDINARY_API_KEY;
+  process.env.CLOUDINARY_API_KEY = 'your_api_key';
+  try {
+    const err = await uploadToCloudinary(Buffer.from('x')).then(() => null, (e) => e);
+    assert.equal(err.statusCode, 503);
+    let status; let body;
+    const res = { status(s) { status = s; return this; }, json(b) { body = b; return this; } };
+    const log = console.error; console.error = () => {};
+    serverError(res, 'Error al subir avatar', err);
+    console.error = log;
+    assert.equal(status, 503);
+    assert.match(body.message, /no está disponible/);
+  } finally {
+    if (antes === undefined) delete process.env.CLOUDINARY_API_KEY; else process.env.CLOUDINARY_API_KEY = antes;
+  }
+});

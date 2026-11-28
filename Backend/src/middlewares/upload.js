@@ -1,5 +1,6 @@
 const multer = require('multer');
 const cloudinary = require('../config/cloudinary');
+const { isCloudinaryConfigured } = require('../config/env');
 
 const storage = multer.memoryStorage();
 
@@ -41,6 +42,13 @@ const uploaderVideo = multer({
 });
 
 const uploadToCloudinary = (buffer, options = {}) => new Promise((resolve, reject) => {
+  if (!isCloudinaryConfigured()) {
+    const err = new Error('Subir fotos no está disponible en este momento. Inténtalo más tarde.');
+    err.statusCode = 503;
+    err.expose = true;
+    reject(err);
+    return;
+  }
   const uploadStream = cloudinary.uploader.upload_stream(
     { folder: 'yum_yum', resource_type: 'image', ...options },
     (error, result) => (error ? reject(error) : resolve(result))

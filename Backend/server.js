@@ -1,5 +1,5 @@
 require('dotenv').config();
-const { validateEnv } = require('./src/config/env');
+const { validateEnv, isCloudinaryConfigured } = require('./src/config/env');
 
 // Antes las variables se validaban en un módulo que nadie llamaba: un .env
 // incompleto arrancaba el servidor y fallaba en la primera petición real.
@@ -33,6 +33,9 @@ const start = async () => {
     await testConnection();
     console.log('Conectado a Supabase (PostgreSQL)');
     avisarAdminPorDefecto();
+    if (!isCloudinaryConfigured()) {
+      console.warn('Aviso: Cloudinary no está configurado (CLOUDINARY_* en .env tiene valores de ejemplo). Subir fotos y avatares no funcionará.');
+    }
 
     const server = app.listen(PORT, () => {
       console.log(`Platty API corriendo en http://localhost:${PORT}`);

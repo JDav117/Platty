@@ -58,6 +58,11 @@ const cleanSearch = (value, max = 80) => {
 // sale unicamente el mensaje de negocio.
 const serverError = (res, message, error) => {
   console.error(message + ':', error?.message || error);
+  // Un error marcado como público (p. ej. Cloudinary sin configurar) lleva su
+  // propio código y un mensaje pensado para el usuario.
+  if (error?.expose && Number.isInteger(error.statusCode)) {
+    return res.status(error.statusCode).json({ success: false, message: error.message });
+  }
   return res.status(500).json({ success: false, message });
 };
 

@@ -48,9 +48,17 @@ const isGoogleConfigured = () => {
   return id.endsWith('.apps.googleusercontent.com') && Boolean(process.env.GOOGLE_CLIENT_SECRET);
 };
 
+// El .env de ejemplo trae "your_cloud_name", "your_api_key"...: con esos
+// valores el servidor arranca, pero toda subida de fotos falla con un error
+// que el usuario no entiende. Se detecta para avisar al arrancar y responder
+// con un mensaje claro.
+const PLACEHOLDER = /^(your[_-]|tu[_-]|xxx|changeme)/i;
+const isCloudinaryConfigured = () => ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']
+  .every((k) => { const v = (process.env[k] || '').trim(); return v && !PLACEHOLDER.test(v); });
+
 const allowedOrigins = () => {
   const extra = (process.env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   return [process.env.FRONTEND_URL || 'http://localhost:5173', ...extra];
 };
 
-module.exports = { validateEnv, isGoogleConfigured, allowedOrigins };
+module.exports = { validateEnv, isGoogleConfigured, isCloudinaryConfigured, allowedOrigins };
