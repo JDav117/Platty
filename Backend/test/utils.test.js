@@ -1,0 +1,112 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-de-al-menos-32-caracteres!!';
+
+const { generateSlug } = require('../src/utils/generateSlug');
+const { parseId, buildPagination, orLiteral, escapeLike, cleanSearch } = require('../src/utils/helpers');
+const tokens = require('../src/utils/tokens');
+const otpGuard = require('../src/utils/otpGuard');
+const { firmaValida } = require('../src/middlewares/upload');
+
+test('generateSlug conserva las letras acentuadas', () => {
+  assert.equal(generateSlug('Pollo al limón'), 'pollo-al-limon');
+  assert.equal(generateSlug('Ñoquis   caseros!!'), 'noquis-caseros');
+  assert.equal(generateSlug('Crème brûlée'), 'creme-brulee');
+});
+
+test('generateSlug nunca devuelve vacío', () => {
+  assert.equal(generateSlug('¡¡!!'), 'receta');
+  assert.equal(generateSlug(''), 'receta');
+});
+
+test('generateSlug no termina en guion al recortar', () => {
+  const slug = generateSlug(`${'a'.repeat(99)} b`);
+  assert.ok(slug.length <= 100);
+  assert.ok(!slug.endsWith('-'));
+});
+
+test('parseId acepta solo enteros positivos', () => {
+  assert.equal(parseId('12'), 12);
+  assert.equal(parseId(7), 7);
+  assert.equal(parseId('12abc'), null);
+  assert.equal(parseId('abc'), null);
+  assert.equal(parseId('0'), null);
+  assert.equal(parseId('-3'), null);
+  assert.equal(parseId('99999999999'), null);
+  assert.equal(parseId(undefined), null);
+});
+
+test('buildPagination limita el tamaño de página', () => {
+  assert.deepEqual(buildPagination('2', '10'), { page: 2, limit: 10, offset: 10 });
+  assert.equal(buildPagination(1, 100000).limit, 50);
+  assert.equal(buildPagination('x', 'y').page, 1);
+  assert.equal(buildPagination(-4, 0).limit, 12);
+  assert.equal(buildPagination(1, -5).limit, 1);
+});
+
+test('orLiteral escapa comas y paréntesis de PostgREST', () => {
+  assert.equal(orLiteral('%arroz, pollo%'), '"%arroz, pollo%"');
+  assert.equal(orLiteral('a"b'), '"a\\"b"');
+});
+
+test('escapeLike neutraliza comodines de ILIKE', () => {
+  assert.equal(escapeLike('ana_maria@gmail.com'), 'ana\\_maria@gmail.com');
+  assert.equal(escapeLike('100%'), '100\\%');
+});
+
+test('cleanSearch recorta y limita', () => {
+  assert.equal(cleanSearch('  tacos  '), 'tacos');
+  assert.equal(cleanSearch('x'.repeat(500)).length, 80);
+  assert.equal(cleanSearch(undefined), '');
+});
+
+test('un refresh token no pasa por token de acceso', () => {
+  const { token, refreshToken } = tokens.generateTokens({ id: 1, email: 'a@gmail.com', rol: 'usuario', token_version: 3 });
+  const acceso = tokens.verifyToken(token);
+  const refresco = tokens.verifyToken(refreshToken);
+  assert.equal(acceso.token_version, 3);
+  assert.equal(acceso.type, undefined);
+  assert.equal(refresco.type, 'refresh');
+});
+
+test('verifyToken rechaza alg none', () => {
+  const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ id: 1, rol: 'admin' })).toString('base64url');
+  assert.throws(() => tokens.verifyToken(`${header}.${payload}.`));
+});
+
+test('OTP de 6 dígitos y comparación segura', () => {
+  for (let i = 0; i < 50; i++) assert.match(tokens.generateOtp(), /^\d{6}$/);
+  assert.equal(tokens.safeEqual('123456', '123456'), true);
+  assert.equal(tokens.safeEqual('123456', '123457'), false);
+  assert.equal(tokens.safeEqual('123456', '12345'), false);
+});
+
+test('el token de recuperación se guarda como hash', () => {
+  const t = tokens.generateResetToken();
+  assert.match(t, /^[a-f0-9]{64}$/);
+  assert.notEqual(tokens.hashToken(t), t);
+  assert.equal(tokens.hashToken(t), tokens.hashToken(t));
+});
+
+test('otpGuard agota el código al quinto fallo', () => {
+  const email = 'Prueba@Gmail.com';
+  otpGuard.reset(email);
+  for (let i = 1; i < otpGuard.MAX_ATTEMPTS; i++) assert.equal(otpGuard.registerFailure(email).exhausted, false);
+  assert.equal(otpGuard.registerFailure('prueba@gmail.com').exhausted, true);
+  assert.equal(otpGuard.isExhausted('PRUEBA@gmail.com'), true);
+  otpGuard.reset(email);
+  assert.equal(otpGuard.isExhausted(email), false);
+});
+
+test('firmaValida reconoce imágenes por sus primeros bytes', () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP')]);
+  const exe = Buffer.from('MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00');
+  assert.equal(firmaValida(png), true);
+  assert.equal(firmaValida(jpeg), true);
+  assert.equal(firmaValida(webp), true);
+  assert.equal(firmaValida(exe), false);
+});

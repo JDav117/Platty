@@ -3,7 +3,7 @@ require('dotenv').config();
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
-  port: parseInt(process.env.SMTP_PORT),
+  port: Number.parseInt(process.env.SMTP_PORT, 10) || 587,
   secure: process.env.SMTP_SECURE === 'true',
   auth: {
     user: process.env.SMTP_USER,
@@ -11,67 +11,56 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-const sendEmail = async ({ to, subject, html }) => {
-  const mailOptions = {
-    from: `"Platty" <${process.env.EMAIL_FROM}>`,
-    to,
-    subject,
-    html,
-  };
+// Colores de la identidad: petróleo para la marca, mango para la acción con
+// texto azul noche (el blanco sobre mango no llega al contraste mínimo).
+const C = { brand: '#0F766E', accent: '#FBBF24', ink: '#172033', muted: '#3D4A63', paper: '#FFFBF5', line: '#EFE4D2' };
 
-  return transporter.sendMail(mailOptions);
-};
+const layout = (titulo, cuerpo) => `
+<!doctype html>
+<html lang="es">
+  <body style="margin:0;padding:24px;background:${C.paper};font-family:Arial,Helvetica,sans-serif;color:${C.ink};">
+    <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid ${C.line};border-radius:16px;padding:32px;">
+      <p style="margin:0 0 24px;font-size:22px;font-weight:800;color:${C.brand};">Platty</p>
+      <h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;color:${C.ink};">${titulo}</h1>
+      ${cuerpo}
+      <p style="margin:32px 0 0;font-size:12px;color:${C.muted};">Platty. Cocina, postea y saborea.</p>
+    </div>
+  </body>
+</html>`;
+
+const sendEmail = async ({ to, subject, html, text }) => transporter.sendMail({
+  from: `"Platty" <${process.env.EMAIL_FROM}>`,
+  to,
+  subject,
+  html,
+  text,
+});
 
 const sendPasswordResetEmail = async (email, resetToken) => {
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-  const resetLink = `${frontendUrl}/reset-password?token=${resetToken}`;
+  const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
 
   return sendEmail({
     to: email,
-    subject: 'Recuperación de contraseña - Platty',
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <div style="text-align: center; margin-bottom: 20px;">
-          <h1 style="color: #FEC021; margin: 0;">Platty</h1>
-          <p style="color: #999; font-size: 14px; margin: 0;">Cocina, postea y saborea</p>
-        </div>
-        <h2 style="color: #333;">Recupera tu contraseña</h2>
-        <p>Has solicitado restablecer tu contraseña en Platty.</p>
-        <p>Haz clic en el siguiente enlace para crear una nueva contraseña:</p>
-        <a href="${resetLink}" style="display: inline-block; padding: 12px 24px; background-color: #FEC021; color: #604307; text-decoration: none; border-radius: 6px; margin: 16px 0; font-weight: bold;">
-          Restablecer contraseña
-        </a>
-        <p>Este enlace expirará en 1 hora.</p>
-        <p>Si no solicitaste este cambio, ignora este mensaje.</p>
-        <hr>
-        <p style="color: #999; font-size: 12px;">Platty - Cocina, postea y saborea</p>
-      </div>
-    `,
+    subject: 'Recupera tu contraseña de Platty',
+    text: `Para crear una contraseña nueva abre este enlace (vence en 1 hora): ${resetLink}\n\nSi no lo pediste, ignora este mensaje.`,
+    html: layout('Recupera tu contraseña', `
+      <p style="margin:0 0 16px;line-height:1.55;color:${C.muted};">Pediste crear una contraseña nueva. El enlace vence en una hora.</p>
+      <a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:${C.accent};color:${C.ink};text-decoration:none;border-radius:12px;font-weight:700;">Crear contraseña nueva</a>
+      <p style="margin:24px 0 0;line-height:1.55;color:${C.muted};font-size:14px;">Si no lo pediste, ignora este correo: tu contraseña sigue igual.</p>
+    `),
   });
 };
 
-const sendOtpEmail = async (email, otpCode) => {
-  return sendEmail({
-    to: email,
-    subject: 'Tu código de verificación - Platty',
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <div style="text-align: center; margin-bottom: 20px;">
-          <h1 style="color: #FEC021; margin: 0;">Platty</h1>
-          <p style="color: #999; font-size: 14px; margin: 0;">Cocina, postea y saborea</p>
-        </div>
-        <h2 style="color: #333;">Verifica tu correo electrónico</h2>
-        <p>Gracias por registrarte en Platty. Usa el siguiente código para verificar tu cuenta:</p>
-        <div style="text-align: center; margin: 24px 0;">
-          <span style="font-size: 36px; font-weight: bold; letter-spacing: 8px; color: #FEC021; background: #FFFDF0; padding: 16px 32px; border-radius: 8px; display: inline-block;">${otpCode}</span>
-        </div>
-        <p>Este código expirará en 10 minutos.</p>
-        <p>Si no creaste una cuenta en Platty, ignora este mensaje.</p>
-        <hr>
-        <p style="color: #999; font-size: 12px;">Platty - Cocina, postea y saborea</p>
-      </div>
-    `,
-  });
-};
+const sendOtpEmail = async (email, otpCode) => sendEmail({
+  to: email,
+  subject: `${otpCode} es tu código de Platty`,
+  text: `Tu código de verificación es ${otpCode}. Vence en 10 minutos.`,
+  html: layout('Tu código de verificación', `
+    <p style="margin:0 0 16px;line-height:1.55;color:${C.muted};">Escríbelo en Platty para confirmar tu correo. Vence en 10 minutos.</p>
+    <p style="margin:0 0 16px;font-size:36px;font-weight:800;letter-spacing:8px;color:${C.ink};background:${C.paper};border:1px solid ${C.line};border-radius:12px;padding:16px 24px;display:inline-block;font-family:'Courier New',monospace;">${otpCode}</p>
+    <p style="margin:0;line-height:1.55;color:${C.muted};font-size:14px;">Si no creaste una cuenta en Platty, ignora este correo.</p>
+  `),
+});
 
 module.exports = { sendEmail, sendPasswordResetEmail, sendOtpEmail };

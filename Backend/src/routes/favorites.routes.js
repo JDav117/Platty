@@ -1,75 +1,80 @@
 const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middlewares/auth');
+const validate = require('../middlewares/validate');
+const { writeLimiter } = require('../middlewares/rateLimiter');
+const { favoriteSchema } = require('../validations/user.schema');
+const RecipesModel = require('../models/recipes.model');
 const { getClient } = require('../config/db');
-const { serverError } = require('../utils/helpers');
+const { serverError, parseId, buildPagination } = require('../utils/helpers');
 
 router.get('/', authMiddleware, async (req, res) => {
   try {
     const supabase = getClient();
-    const { page = 1, limit = 12 } = req.query;
-    const offset = (page - 1) * limit;
+    const { page, limit, offset } = buildPagination(req.query.page, req.query.limit || 12);
 
     const { data, error, count } = await supabase
       .from('favoritos')
       .select('receta_id', { count: 'exact' })
       .eq('usuario_id', req.usuario.id)
       .order('created_at', { ascending: false })
-      .range(offset, offset + parseInt(limit) - 1);
+      .range(offset, offset + limit - 1);
     if (error) throw error;
 
     const recetaIds = data.map((f) => f.receta_id);
-    let recetas = [];
-    if (recetaIds.length > 0) {
-      const { data: r, error: rError } = await supabase
-        .from('recetas_stats')
-        .select('*')
-        .in('id', recetaIds);
-      if (rError) throw rError;
-      recetas = r || [];
-    }
+    // Ahora las tarjetas de favoritos traen sus imágenes, como en el resto.
+    const recetas = await RecipesModel.findByIds(recetaIds);
+    const porId = Object.fromEntries(recetas.map((r) => [r.id, r]));
 
-    const recetaMap = {};
-    recetas.forEach((r) => { recetaMap[r.id] = r; });
-
-    const sortedRecetas = recetaIds.map((id) => recetaMap[id]).filter(Boolean);
-
-    res.json({ success: true, data: sortedRecetas, total: count || 0, page: parseInt(page), limit: parseInt(limit) });
+    res.json({
+      success: true,
+      data: recetaIds.map((id) => porId[id]).filter(Boolean),
+      total: count || 0,
+      page,
+      limit,
+    });
   } catch (error) {
     serverError(res, 'Error al obtener favoritos', error);
   }
 });
 
-router.post('/toggle', authMiddleware, async (req, res) => {
+const contarFavoritos = async (recetaId) => {
+  const { count } = await getClient()
+    .from('favoritos')
+    .select('*', { count: 'exact', head: true })
+    .eq('receta_id', recetaId);
+  return count || 0;
+};
+
+router.post('/toggle', authMiddleware, writeLimiter, validate(favoriteSchema), async (req, res) => {
   try {
     const { receta_id } = req.body;
-    if (!receta_id) {
-      return res.status(400).json({ success: false, message: 'receta_id es requerido' });
-    }
-
     const supabase = getClient();
 
-    const { data: existing } = await supabase
-      .from('favoritos')
-      .select('*')
-      .eq('usuario_id', req.usuario.id)
-      .eq('receta_id', parseInt(receta_id))
-      .maybeSingle();
-
-    if (existing) {
-      await supabase
-        .from('favoritos')
-        .delete()
-        .eq('usuario_id', req.usuario.id)
-        .eq('receta_id', parseInt(receta_id));
-      return res.json({ success: true, message: 'Eliminado de favoritos', favorito: false });
+    if (!(await RecipesModel.exists(receta_id))) {
+      return res.status(404).json({ success: false, message: 'Receta no encontrada' });
     }
 
-    await supabase
+    // Borra y mira si borró algo: dos clics seguidos ya no dejan un estado
+    // a medias, y los errores de la base ya no se ignoran.
+    const { data: borrados, error: delError } = await supabase
       .from('favoritos')
-      .insert({ usuario_id: req.usuario.id, receta_id: parseInt(receta_id) });
+      .delete()
+      .eq('usuario_id', req.usuario.id)
+      .eq('receta_id', receta_id)
+      .select('receta_id');
+    if (delError) throw delError;
 
-    res.json({ success: true, message: 'Añadido a favoritos', favorito: true });
+    if (borrados && borrados.length > 0) {
+      return res.json({ success: true, message: 'Eliminado de favoritos', favorito: false, total: await contarFavoritos(receta_id) });
+    }
+
+    const { error: insError } = await supabase
+      .from('favoritos')
+      .upsert({ usuario_id: req.usuario.id, receta_id }, { onConflict: 'usuario_id,receta_id', ignoreDuplicates: true });
+    if (insError) throw insError;
+
+    res.json({ success: true, message: 'Añadido a favoritos', favorito: true, total: await contarFavoritos(receta_id) });
   } catch (error) {
     serverError(res, 'Error al cambiar favorito', error);
   }
@@ -77,15 +82,16 @@ router.post('/toggle', authMiddleware, async (req, res) => {
 
 router.get('/check/:recetaId', authMiddleware, async (req, res) => {
   try {
-    const supabase = getClient();
-    const { data } = await supabase
+    const recetaId = parseId(req.params.recetaId);
+    if (!recetaId) return res.status(400).json({ success: false, message: 'Receta inválida' });
+    const { data, error } = await getClient()
       .from('favoritos')
-      .select('*')
+      .select('receta_id')
       .eq('usuario_id', req.usuario.id)
-      .eq('receta_id', parseInt(req.params.recetaId))
+      .eq('receta_id', recetaId)
       .maybeSingle();
-
-    res.json({ success: true, favorito: !!data });
+    if (error) throw error;
+    res.json({ success: true, favorito: Boolean(data) });
   } catch (error) {
     serverError(res, 'Error al verificar favorito', error);
   }

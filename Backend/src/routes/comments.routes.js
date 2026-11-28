@@ -1,33 +1,37 @@
 const express = require('express');
 const router = express.Router();
 const CommentsModel = require('../models/comments.model');
+const RecipesModel = require('../models/recipes.model');
 const authMiddleware = require('../middlewares/auth');
 const validate = require('../middlewares/validate');
-const { commentSchema } = require('../validations/user.schema');
-const { serverError } = require('../utils/helpers');
+const { writeLimiter } = require('../middlewares/rateLimiter');
+const { commentSchema, commentUpdateSchema } = require('../validations/user.schema');
+const { serverError, parseId, buildPagination } = require('../utils/helpers');
 
 router.get('/recipe/:recetaId', async (req, res) => {
   try {
-    const { page, limit } = req.query;
-    const result = await CommentsModel.findByReceta(parseInt(req.params.recetaId), {
-      page: parseInt(page) || 1,
-      limit: parseInt(limit) || 10,
-    });
+    const recetaId = parseId(req.params.recetaId);
+    if (!recetaId) return res.status(400).json({ success: false, message: 'Receta inválida' });
+    const { page, limit } = buildPagination(req.query.page, req.query.limit || 10, 30);
+    const result = await CommentsModel.findByReceta(recetaId, { page, limit });
     res.json({ success: true, ...result });
   } catch (error) {
     serverError(res, 'Error al obtener comentarios', error);
   }
 });
 
-router.post('/', authMiddleware, validate(commentSchema), async (req, res) => {
+router.post('/', authMiddleware, writeLimiter, validate(commentSchema), async (req, res) => {
   try {
     const { receta_id, contenido, parent_id } = req.body;
-    if (!receta_id) {
-      return res.status(400).json({ success: false, message: 'receta_id es requerido' });
+
+    if (!(await RecipesModel.exists(receta_id))) {
+      return res.status(404).json({ success: false, message: 'Receta no encontrada' });
     }
+
     if (parent_id) {
       const parentComment = await CommentsModel.findById(parent_id);
-      if (!parentComment) {
+      // Antes una respuesta podía colgarse de un comentario de otra receta.
+      if (!parentComment || parentComment.receta_id !== receta_id) {
         return res.status(404).json({ success: false, message: 'Comentario padre no encontrado' });
       }
       if (parentComment.parent_id) {
@@ -36,7 +40,7 @@ router.post('/', authMiddleware, validate(commentSchema), async (req, res) => {
     }
 
     const comment = await CommentsModel.create({
-      receta_id: parseInt(receta_id),
+      receta_id,
       usuario_id: req.usuario.id,
       contenido,
       parent_id: parent_id || null,
@@ -48,20 +52,16 @@ router.post('/', authMiddleware, validate(commentSchema), async (req, res) => {
   }
 });
 
-router.put('/:id', authMiddleware, async (req, res) => {
+router.put('/:id', authMiddleware, writeLimiter, validate(commentUpdateSchema), async (req, res) => {
   try {
-    const { id } = req.params;
-    const isOwner = await CommentsModel.isOwner(parseInt(id), req.usuario.id);
-    if (!isOwner) {
+    const id = parseId(req.params.id);
+    const comentario = id ? await CommentsModel.findById(id) : null;
+    if (!comentario) return res.status(404).json({ success: false, message: 'Comentario no encontrado' });
+    if (comentario.usuario_id !== req.usuario.id) {
       return res.status(403).json({ success: false, message: 'No autorizado' });
     }
 
-    const { contenido } = req.body;
-    if (!contenido) {
-      return res.status(400).json({ success: false, message: 'El contenido es requerido' });
-    }
-
-    const comment = await CommentsModel.update(parseInt(id), contenido);
+    const comment = await CommentsModel.update(id, req.body.contenido);
     res.json({ success: true, message: 'Comentario actualizado', data: comment });
   } catch (error) {
     serverError(res, 'Error al actualizar comentario', error);
@@ -70,13 +70,17 @@ router.put('/:id', authMiddleware, async (req, res) => {
 
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
-    const { id } = req.params;
-    const isOwner = await CommentsModel.isOwner(parseInt(id), req.usuario.id);
-    if (!isOwner && req.usuario.rol !== 'admin') {
-      return res.status(403).json({ success: false, message: 'No autorizado' });
-    }
+    const id = parseId(req.params.id);
+    const comentario = id ? await CommentsModel.findById(id) : null;
+    if (!comentario) return res.status(404).json({ success: false, message: 'Comentario no encontrado' });
 
-    await CommentsModel.delete(parseInt(id));
+    // Puede borrar el autor del comentario, el autor de la receta (moderar su
+    // propia publicación) o un administrador.
+    let autorizado = comentario.usuario_id === req.usuario.id || req.usuario.rol === 'admin';
+    if (!autorizado) autorizado = await RecipesModel.isOwner(comentario.receta_id, req.usuario.id);
+    if (!autorizado) return res.status(403).json({ success: false, message: 'No autorizado' });
+
+    await CommentsModel.delete(id);
     res.json({ success: true, message: 'Comentario eliminado' });
   } catch (error) {
     serverError(res, 'Error al eliminar comentario', error);

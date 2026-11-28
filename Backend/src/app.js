@@ -1,12 +1,15 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const compression = require('compression');
 const passport = require('passport');
-require('dotenv').config();
 
 const errorHandler = require('./middlewares/errorHandler');
+const { notFound } = require('./middlewares/errorHandler');
 const { apiLimiter } = require('./middlewares/rateLimiter');
+const { allowedOrigins } = require('./config/env');
 
 const authRoutes = require('./routes/auth.routes');
 const authGoogleRoutes = require('./routes/auth.google.routes');
@@ -25,17 +28,62 @@ const adminAuditRoutes = require('./routes/admin/audit.routes');
 const adminReportsRoutes = require('./routes/admin/reports.routes');
 
 const app = express();
+const isProd = process.env.NODE_ENV === 'production';
 
-app.use(helmet());
-app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true }));
-app.use(morgan('dev'));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// Detrás de un proxy, sin esto req.ip es la IP del proxy: el limitador
+// metía a todos los usuarios en el mismo cupo y la auditoría registraba
+// siempre la misma dirección.
+const trustProxy = process.env.TRUST_PROXY;
+if (trustProxy && trustProxy !== 'false') {
+  app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy === 'true');
+}
+app.disable('x-powered-by');
+
+// Es una API JSON: no sirve HTML, así que la CSP más estricta posible.
+app.use(helmet({
+  contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+  crossOriginResourcePolicy: { policy: 'same-site' },
+}));
+
+const origins = allowedOrigins();
+app.use(cors({
+  origin: (origin, cb) => {
+    // Sin Origin: curl, apps nativas o el propio servidor. No son navegadores,
+    // así que CORS no aplica.
+    if (!origin || origins.includes(origin)) return cb(null, true);
+    const err = new Error('Origen no permitido por CORS');
+    err.statusCode = 403;
+    return cb(err);
+  },
+  credentials: true,
+  maxAge: 600,
+}));
+
+app.use(compression());
+app.use(morgan(isProd ? 'combined' : 'dev', {
+  skip: (req) => req.path === '/api/health',
+}));
+// Las imágenes viajan por multipart (multer); un JSON de 10 MB no tiene uso
+// legítimo aquí y solo abría la puerta a peticiones gigantes.
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use(passport.initialize());
-app.use('/api', apiLimiter);
 
 app.get('/', (req, res) => {
   res.json({ success: true, message: 'Bienvenido a Platty API' });
+});
+
+// Para el balanceador o el monitor de disponibilidad: no toca la base.
+app.get('/api/health', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, status: 'ok', uptime: Math.round(process.uptime()) });
+});
+
+app.use('/api', apiLimiter);
+// Ninguna respuesta de la API debe quedar en cachés intermedias por defecto.
+app.use('/api', (req, res, next) => {
+  if (!res.get('Cache-Control')) res.set('Cache-Control', 'no-store');
+  next();
 });
 
 app.use('/api/auth', authRoutes);
@@ -54,6 +102,7 @@ app.use('/api/admin/categories', adminCategoriesRoutes);
 app.use('/api/admin/audit', adminAuditRoutes);
 app.use('/api/admin/reports', adminReportsRoutes);
 
+app.use('/api', notFound);
 app.use(errorHandler);
 
 module.exports = app;
