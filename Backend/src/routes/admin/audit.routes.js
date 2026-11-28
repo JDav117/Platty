@@ -2,36 +2,40 @@ const express = require('express');
 const router = express.Router();
 const isAdmin = require('../../middlewares/isAdmin');
 const { getClient } = require('../../config/db');
-const { serverError } = require('../../utils/helpers');
+const { serverError, parseId, buildPagination } = require('../../utils/helpers');
+
+const ACCIONES = ['CREATE', 'UPDATE', 'DELETE'];
+const ENTIDADES = ['usuarios', 'recetas', 'categorias'];
+const esFecha = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 
 router.get('/', isAdmin, async (req, res) => {
   try {
     const supabase = getClient();
-    const { page = 1, limit = 30, accion, entidad, usuario_id, desde, hasta } = req.query;
-    const offset = (page - 1) * limit;
+    const { page, limit, offset } = buildPagination(req.query.page, req.query.limit || 30);
+    const { accion, entidad, usuario_id, desde, hasta } = req.query;
 
-    let query = supabase
-      .from('auditoria')
-      .select('*', { count: 'exact' });
+    let query = supabase.from('auditoria').select('*', { count: 'exact' });
 
-    if (accion) query = query.eq('accion', accion);
-    if (entidad) query = query.eq('entidad', entidad);
-    if (usuario_id) query = query.eq('usuario_id', parseInt(usuario_id));
-    if (desde) query = query.gte('created_at', desde);
-    if (hasta) query = query.lte('created_at', hasta);
+    // Solo valores conocidos llegan a la consulta.
+    if (ACCIONES.includes(accion)) query = query.eq('accion', accion);
+    if (ENTIDADES.includes(entidad)) query = query.eq('entidad', entidad);
+    if (parseId(usuario_id)) query = query.eq('usuario_id', parseId(usuario_id));
+    if (esFecha(desde)) query = query.gte('created_at', new Date(desde).toISOString());
+    if (esFecha(hasta)) query = query.lte('created_at', new Date(hasta).toISOString());
 
     const { data, error, count } = await query
       .order('created_at', { ascending: false })
-      .range(offset, offset + parseInt(limit) - 1);
+      .range(offset, offset + limit - 1);
     if (error) throw error;
 
     const userIds = [...new Set(data.map((a) => a.usuario_id).filter(Boolean))];
-    let userMap = {};
+    const userMap = {};
     if (userIds.length > 0) {
-      const { data: users } = await supabase
+      const { data: users, error: uError } = await supabase
         .from('usuarios')
         .select('id, nombre1, apellido1, email')
         .in('id', userIds);
+      if (uError) throw uError;
       (users || []).forEach((u) => { userMap[u.id] = u; });
     }
 
@@ -42,7 +46,7 @@ router.get('/', isAdmin, async (req, res) => {
         : 'Sistema',
     }));
 
-    res.json({ success: true, data: enrichedData, total: count || 0, page: parseInt(page), limit: parseInt(limit) });
+    res.json({ success: true, data: enrichedData, total: count || 0, page, limit });
   } catch (error) {
     serverError(res, 'Error al obtener auditoría', error);
   }

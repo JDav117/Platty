@@ -1,20 +1,51 @@
-import { Link, useLocation } from 'react-router-dom';
-import { HiHome, HiSearch, HiHeart, HiPlusCircle, HiUser } from 'react-icons/hi';
+import { NavLink } from 'react-router-dom';
+import {
+  HiHeart, HiHome, HiOutlineHeart, HiOutlineHome, HiOutlinePlusCircle, HiOutlineSearch,
+  HiOutlineUser, HiPlusCircle, HiSearch, HiUser,
+} from 'react-icons/hi';
 import { useAuthStore } from '../../store/authStore';
 
+// Barra inferior del teléfono. El ítem activo lleva el ícono relleno y una
+// píldora detrás que entra escalando (transform, nunca width).
 export default function BottomNav() {
-  const { user } = useAuthStore();
-  const { pathname } = useLocation();
-  const links = [
-    { to: '/', icon: HiHome, label: 'Inicio' },
-    ...(user ? [{ to: '/explorar', icon: HiSearch, label: 'Explorar' }] : []),
-    ...(user ? [{ to: '/crear-receta', icon: HiPlusCircle, label: 'Crear' }] : []),
-    ...(user ? [{ to: '/favoritos', icon: HiHeart, label: 'Favoritos' }] : []),
-    { to: user ? '/perfil' : '/login', icon: HiUser, label: user ? 'Perfil' : 'Entrar' },
-  ];
-  return <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 z-40">
-    <div className="flex items-center justify-around h-16">
-      {links.map((l) => <Link key={l.to} to={l.to} className={`flex flex-col items-center gap-0.5 px-3 py-1 ${pathname===l.to?'text-primary-600':'text-gray-500 dark:text-gray-400'}`}><l.icon className="w-6 h-6"/><span className="text-[10px] font-medium">{l.label}</span></Link>)}
-    </div>
-  </nav>;
+  const user = useAuthStore((s) => s.user);
+
+  const links = user
+    ? [
+      { to: '/explorar', icon: HiOutlineSearch, active: HiSearch, label: 'Explorar' },
+      { to: '/crear-receta', icon: HiOutlinePlusCircle, active: HiPlusCircle, label: 'Publicar' },
+      { to: '/favoritos', icon: HiOutlineHeart, active: HiHeart, label: 'Favoritos' },
+      { to: '/perfil', icon: HiOutlineUser, active: HiUser, label: 'Perfil' },
+    ]
+    : [
+      { to: '/', icon: HiOutlineHome, active: HiHome, label: 'Inicio', end: true },
+      { to: '/login', icon: HiOutlineUser, active: HiUser, label: 'Entrar' },
+    ];
+
+  return (
+    <nav aria-label="Navegación inferior" className="fixed inset-x-0 bottom-0 z-nav border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] md:hidden">
+      <ul className="mx-auto flex h-16 max-w-md items-stretch justify-around">
+        {links.map(({ to, icon: Icon, active: ActiveIcon, label, end }) => (
+          <li key={to} className="flex flex-1">
+            <NavLink to={to} end={end} viewTransition className="group flex flex-1 flex-col items-center justify-center gap-0.5">
+              {({ isActive }) => (
+                <>
+                  <span className="relative grid h-8 w-14 place-items-center">
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-0 rounded-full bg-primary-soft transition-[transform,opacity] duration-short ease-out ${isActive ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`}
+                    />
+                    {isActive
+                      ? <ActiveIcon className="relative h-6 w-6 text-primary-text" aria-hidden="true" />
+                      : <Icon className="relative h-6 w-6 text-muted group-hover:text-fg" aria-hidden="true" />}
+                  </span>
+                  <span className={`text-xs font-bold ${isActive ? 'text-primary-text' : 'text-muted'}`}>{label}</span>
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
 }

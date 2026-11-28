@@ -1,10 +1,28 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 5173,
-    proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: true } },
-  },
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  // Destino del proxy configurable: si el 3000 está ocupado (por ejemplo, por
+  // un contenedor de Docker), VITE_PROXY_TARGET=http://127.0.0.1:3001 npm run dev.
+  const target = env.VITE_PROXY_TARGET || 'http://127.0.0.1:3000';
+  return {
+    plugins: [react()],
+    server: {
+      port: 5173,
+      proxy: { '/api': { target, changeOrigin: false } },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          // Las librerías cambian menos que el código de la app: en su propio
+          // archivo quedan en caché entre despliegues.
+          manualChunks: {
+            react: ['react', 'react-dom', 'react-router-dom'],
+            charts: ['recharts'],
+          },
+        },
+      },
+    },
+  };
 });

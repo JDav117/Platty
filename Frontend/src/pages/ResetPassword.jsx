@@ -1,13 +1,62 @@
 import { useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { authAPI } from '../api';
-import Button from '../components/ui/Button';
-import FadeIn from '../components/ui/FadeIn';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { authAPI } from '../api';
+import { errorMessage } from '../api/axios';
+import Button from '../components/ui/Button';
+import { Field, PasswordInput, PasswordMeter } from '../components/ui/Field';
+import AuthShell, { FormError } from '../components/auth/AuthShell';
+import useDocumentTitle from '../hooks/useDocumentTitle';
+
+const valida = (p) => p.length >= 8 && /[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(p) && /\d/.test(p);
+
 export default function ResetPassword() {
-  const [sp] = useSearchParams(); const token = sp.get('token'); const navigate = useNavigate();
-  const [pw, setPw] = useState(''); const [loading, setLoading] = useState(false);
-  if (!token) return <FadeIn><div className="min-h-[80vh] flex items-center justify-center px-4"><div className="glass-strong p-8 text-center max-w-md rounded-2xl"><h2 className="text-2xl font-bold mb-4">Enlace inválido</h2><p className="text-gray-500 mb-4">El enlace ha expirado o no es válido.</p><Button onClick={()=>navigate('/forgot-password')}>Solicitar nuevo</Button></div></div></FadeIn>;
-  const submit = async (e) => { e.preventDefault(); if (pw.length < 8) { toast.error('Mínimo 8 caracteres'); return; } setLoading(true); try { await authAPI.resetPassword({ token, contraseña: pw }); toast.success('Contraseña restablecida'); navigate('/login'); } catch (err) { toast.error(err.response?.data?.message||'Error'); } finally { setLoading(false); } };
-  return <FadeIn><div className="min-h-[80vh] flex items-center justify-center px-4"><div className="w-full max-w-sm"><div className="flex items-center justify-center gap-2 mb-8"><img src="/Platty-Logo.png" alt="Platty" className="h-10 w-10" /><h1 className="text-3xl font-bold gradient-text">Platty</h1></div><form onSubmit={submit} className="glass-strong p-8 rounded-2xl space-y-4"><h2 className="text-xl font-bold text-center">Nueva Contraseña</h2><div><label className="block text-sm font-medium mb-1">Nueva Contraseña</label><input type="password" value={pw} onChange={(e)=>setPw(e.target.value)} className="input-field" placeholder="Mín. 8 caracteres" required minLength={8} /></div><Button type="submit" className="w-full" loading={loading}>Restablecer</Button></form></div></div></FadeIn>;
+  useDocumentTitle('Nueva contraseña');
+  const [sp] = useSearchParams();
+  const token = sp.get('token');
+  const navigate = useNavigate();
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  if (!token) {
+    return (
+      <AuthShell title="Este enlace no sirve" subtitle="Le falta información o ya venció. Pide uno nuevo y usa el último que te llegue.">
+        <Button as={Link} to="/forgot-password">Pedir otro enlace</Button>
+      </AuthShell>
+    );
+  }
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!valida(pw)) { setError('La contraseña necesita 8 caracteres o más, con letras y números.'); return; }
+    if (pw !== pw2) { setError('Las dos contraseñas no coinciden.'); return; }
+    setLoading(true);
+    setError('');
+    try {
+      await authAPI.resetPassword({ token, contraseña: pw });
+      toast.success('Listo. Ya puedes entrar con tu nueva contraseña.');
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setError(errorMessage(err, 'No pudimos cambiar la contraseña.'));
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title="Crea una contraseña nueva" subtitle="Al guardarla cerraremos tu sesión en todos los dispositivos.">
+      <form onSubmit={submit} className="space-y-5">
+        <FormError>{error}</FormError>
+        <Field label="Nueva contraseña">
+          <PasswordInput value={pw} onChange={(e) => { setPw(e.target.value); setError(''); }} autoComplete="new-password" required autoFocus />
+        </Field>
+        {pw && <PasswordMeter value={pw} />}
+        <Field label="Repite la contraseña">
+          <PasswordInput value={pw2} onChange={(e) => { setPw2(e.target.value); setError(''); }} autoComplete="new-password" required />
+        </Field>
+        <Button type="submit" size="lg" className="w-full" loading={loading}>Guardar contraseña</Button>
+      </form>
+    </AuthShell>
+  );
 }

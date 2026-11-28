@@ -1,44 +1,80 @@
 import { useState } from 'react';
-import { useAuthStore } from '../../store/authStore';
-import { useUserStore } from '../../store/userStore';
-import Button from '../ui/Button';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { usersAPI } from '../../api';
+import { errorMessage } from '../../api/axios';
+import { useAuthStore } from '../../store/authStore';
+import Button from '../ui/Button';
+import { Field } from '../ui/Field';
 
-export default function ProfileInfo({ user }) {
-  const { updateUser } = useAuthStore();
-  const { updateProfile, updateAvatar } = useUserStore();
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ nombre1: '', nombre2: '', apellido1: '', apellido2: '', bio: '' });
+const desde = (u) => ({
+  nombre1: u?.nombre1 || '', nombre2: u?.nombre2 || '', apellido1: u?.apellido1 || '', apellido2: u?.apellido2 || '',
+  email: u?.email || '', bio: u?.bio || '',
+});
 
-  const startEdit = () => { setForm({ nombre1: user?.nombre1||'', nombre2: user?.nombre2||'', apellido1: user?.apellido1||'', apellido2: user?.apellido2||'', bio: user?.bio||'' }); setEditing(true); };
-  const save = async () => { setLoading(true); try { const { data } = await updateProfile(form); updateUser(data.data); toast.success(data.message || 'Perfil actualizado'); setEditing(false); } catch (err) { toast.error(err.response?.data?.message||'Error'); } finally { setLoading(false); } };
-  const [loading, setLoading] = useState(false);
+export default function ProfileInfo({ user, onSaved }) {
+  const updateUser = useAuthStore((s) => s.updateUser);
+  const navigate = useNavigate();
+  const [form, setForm] = useState(() => desde(user));
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState({});
+  const cambiado = JSON.stringify(form) !== JSON.stringify(desde(user));
 
-  const handleAvatar = async (e) => {
-    const f = e.target.files?.[0]; if (!f) return;
-    if (f.size > 10*1024*1024) { toast.error('La imagen no puede superar los 10MB'); return; }
-    try { const { data } = await updateAvatar(f); updateUser(data.data); toast.success('Avatar actualizado'); } catch { toast.error('Error al subir avatar'); }
+  const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setErrors((e) => ({ ...e, [k]: undefined })); };
+
+  const save = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (form.nombre1.trim().length < 2) errs.nombre1 = 'Al menos 2 caracteres.';
+    if (form.apellido1.trim().length < 2) errs.apellido1 = 'Al menos 2 caracteres.';
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) errs.email = 'Escribe un correo válido.';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+
+    setSaving(true);
+    try {
+      const { data } = await usersAPI.updateProfile(form);
+      updateUser(data.data);
+      onSaved?.(data.data);
+      if (data.emailVerificationRequired) {
+        toast.success('Te enviamos un código a tu nuevo correo.');
+        navigate(`/verify-email?email=${encodeURIComponent(data.data.email)}`);
+      } else {
+        toast.success('Perfil actualizado');
+      }
+    } catch (err) {
+      toast.error(errorMessage(err, 'No pudimos guardar tu perfil.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  if (!user) return null;
-  return <div className="glass-strong p-6 rounded-2xl">
-    <div className="flex items-center justify-between mb-6">
-      <h3 className="text-lg font-bold flex items-center gap-2"><span className="w-1.5 h-5 bg-primary-500 rounded-full" />Información Personal</h3>
-      {!editing && <Button size="sm" variant="outline" onClick={startEdit}>Editar</Button>}
-    </div>
-    <label className="block mb-6 cursor-pointer group">
-      <div className="flex items-center gap-3"><img src={user.avatar_url||'/Platty-Logo.png'} alt="Avatar" className="w-16 h-16 rounded-xl object-cover group-hover:ring-2 ring-primary-500 transition-all" /><span className="text-sm text-primary-600 hover:underline">Cambiar foto</span></div>
-      <input type="file" accept="image/*" className="hidden" onChange={handleAvatar} />
-    </label>
-    {editing ? (
-      <div className="space-y-3 max-w-lg">
-        <div className="grid grid-cols-2 gap-3"><input value={form.nombre1} onChange={(e)=>setForm({...form, nombre1: e.target.value})} className="input-field" placeholder="Nombre" /><input value={form.apellido1} onChange={(e)=>setForm({...form, apellido1: e.target.value})} className="input-field" placeholder="Apellido" /></div>
-        <div className="grid grid-cols-2 gap-3"><input value={form.nombre2} onChange={(e)=>setForm({...form, nombre2: e.target.value})} className="input-field" placeholder="Segundo nombre" /><input value={form.apellido2} onChange={(e)=>setForm({...form, apellido2: e.target.value})} className="input-field" placeholder="Segundo apellido" /></div>
-        <textarea value={form.bio} onChange={(e)=>setForm({...form, bio: e.target.value})} className="input-field" placeholder="Biografía" rows={3} maxLength={500} />
-        <div className="flex gap-2"><Button onClick={save} loading={loading}>Guardar</Button><Button variant="secondary" onClick={()=>setEditing(false)}>Cancelar</Button></div>
+  return (
+    <form onSubmit={save} noValidate className="max-w-2xl space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Nombre" error={errors.nombre1}>
+          <input value={form.nombre1} onChange={(e) => set('nombre1', e.target.value)} className="field" autoComplete="given-name" maxLength={100} />
+        </Field>
+        <Field label="Apellido" error={errors.apellido1}>
+          <input value={form.apellido1} onChange={(e) => set('apellido1', e.target.value)} className="field" autoComplete="family-name" maxLength={100} />
+        </Field>
+        <Field label="Segundo nombre" optional>
+          <input value={form.nombre2} onChange={(e) => set('nombre2', e.target.value)} className="field" autoComplete="additional-name" maxLength={100} />
+        </Field>
+        <Field label="Segundo apellido" optional>
+          <input value={form.apellido2} onChange={(e) => set('apellido2', e.target.value)} className="field" maxLength={100} />
+        </Field>
       </div>
-    ) : (
-      <div className="space-y-2 max-w-lg"><p className="text-sm"><span className="text-gray-500">Nombre:</span> <strong>{user.nombre1} {user.nombre2} {user.apellido1} {user.apellido2}</strong></p><p className="text-sm"><span className="text-gray-500">Email:</span> <strong>{user.email}</strong></p><p className="text-sm"><span className="text-gray-500">Bio:</span> {user.bio||'—'}</p></div>
-    )}
-  </div>;
+      <Field label="Correo" error={errors.email} hint="Si lo cambias, te enviaremos un código para confirmarlo.">
+        <input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} className="field" autoComplete="email" spellCheck={false} />
+      </Field>
+      <Field label="Biografía" optional hint={`${form.bio.length}/500. Qué cocinas, de dónde eres, tu plato estrella.`}>
+        <textarea value={form.bio} onChange={(e) => set('bio', e.target.value.slice(0, 500))} className="field min-h-24 [field-sizing:content]" rows={3} />
+      </Field>
+      <div className="flex gap-3">
+        <Button type="submit" loading={saving} disabled={!cambiado}>Guardar cambios</Button>
+        {cambiado && <Button variant="ghost" onClick={() => setForm(desde(user))}>Descartar</Button>}
+      </div>
+    </form>
+  );
 }

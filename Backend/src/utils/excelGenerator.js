@@ -19,8 +19,8 @@ const generateMonthlyReportExcel = async ({ mes, anio, usuarios, recetas, coment
   sheet.addRow({ metrica: 'Recetas', total: recetas.total, nuevos: recetas.nuevas });
   sheet.addRow({ metrica: 'Comentarios', total: comentarios.total, nuevos: comentarios.nuevos });
 
-  sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEC021' } };
+  sheet.getRow(1).font = { bold: true, color: { argb: 'FF172033' } };
+  sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFBBF24' } };
 
   if (recetas.topRecetas && recetas.topRecetas.length > 0) {
     const sheetRecetas = workbook.addWorksheet('Top Recetas');

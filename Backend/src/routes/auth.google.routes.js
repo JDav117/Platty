@@ -1,20 +1,49 @@
 const express = require('express');
 const router = express.Router();
 const passport = require('../config/passport');
+const { isGoogleConfigured } = require('../config/env');
 const { generateTokens } = require('../utils/tokens');
 require('dotenv').config();
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
-router.get('/google', passport.authenticate('google', { scope: ['profile', 'email'], session: false }));
+// El frontend pregunta qué proveedores hay para mostrar u ocultar el botón.
+router.get('/providers', (req, res) => {
+  res.json({ success: true, data: { google: isGoogleConfigured() } });
+});
 
-router.get('/google/callback', passport.authenticate('google', { session: false, failureRedirect: `${FRONTEND_URL}/login?error=google_auth_failed` }), (req, res) => {
-  const { token, refreshToken } = generateTokens(req.user);
-  const userData = encodeURIComponent(JSON.stringify({
-    id: req.user.id, nombre1: req.user.nombre1, apellido1: req.user.apellido1,
-    email: req.user.email, rol: req.user.rol, avatar_url: req.user.avatar_url,
-  }));
-  res.redirect(`${FRONTEND_URL}/auth/google/callback?token=${token}&refreshToken=${refreshToken}&user=${userData}`);
+const requireGoogle = (req, res, next) => {
+  if (!isGoogleConfigured()) {
+    return res.redirect(`${FRONTEND_URL}/login?error=google_unavailable`);
+  }
+  next();
+};
+
+router.get('/google', requireGoogle, passport.authenticate('google', {
+  scope: ['profile', 'email'],
+  session: false,
+  prompt: 'select_account',
+}));
+
+router.get('/google/callback', requireGoogle, (req, res, next) => {
+  passport.authenticate('google', { session: false }, (err, user, info) => {
+    if (err) {
+      console.error('Error en callback de Google:', err.message);
+      return res.redirect(`${FRONTEND_URL}/login?error=google_auth_failed`);
+    }
+    if (!user) {
+      const motivo = info?.message === 'account_disabled' ? 'account_disabled' : 'google_auth_failed';
+      return res.redirect(`${FRONTEND_URL}/login?error=${motivo}`);
+    }
+
+    const { token, refreshToken } = generateTokens(user);
+    // Los tokens van en el fragmento (#), no en la query (?): el fragmento no
+    // se envía a ningún servidor, no queda en logs de acceso ni viaja en el
+    // Referer. Los datos del usuario ya no viajan: el frontend llama a /me.
+    const fragment = new URLSearchParams({ token, refreshToken }).toString();
+    res.set('Cache-Control', 'no-store');
+    return res.redirect(`${FRONTEND_URL}/auth/google/callback#${fragment}`);
+  })(req, res, next);
 });
 
 module.exports = router;

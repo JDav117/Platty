@@ -1,35 +1,101 @@
 import { useEffect, useState } from 'react';
-import { useAdminStore } from '../store/adminStore';
-import AdminSidebar from '../components/admin/AdminSidebar';
+import { toast } from 'sonner';
+import { adminAPI } from '../api';
+import { errorMessage } from '../api/axios';
+import AdminLayout, { DataTable } from '../components/admin/AdminLayout';
 import Button from '../components/ui/Button';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import FadeIn from '../components/ui/FadeIn';
-import { adminAPI } from '../api';
-import { toast } from 'sonner';
+import Modal from '../components/ui/Modal';
+import { Field } from '../components/ui/Field';
+import { TableSkeleton } from '../components/ui/Skeleton';
+import { formatNumber } from '../utils/formatters';
+
+const VACIA = { nombre: '', descripcion: '' };
 
 export default function AdminCategories() {
-  const { categories, fetchCategories } = useAdminStore();
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ nombre: '', descripcion: '' });
-  const [delId, setDelId] = useState(null);
+  const [cats, setCats] = useState(null);
+  const [editor, setEditor] = useState(null); // { id?, nombre, descripcion }
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [del, setDel] = useState(null);
 
-  useEffect(() => { fetchCategories(); }, []);
+  const load = () => adminAPI.getCategories().then(({ data }) => setCats(data.data)).catch((err) => { setCats([]); toast.error(errorMessage(err)); });
+  useEffect(() => { load(); }, []);
 
-  const save = async () => { try { if (editing) { await adminAPI.updateCategory(editing, form); toast.success('Categoría actualizada'); } else { await adminAPI.createCategory(form); toast.success('Categoría creada'); } setEditing(null); setForm({ nombre: '', descripcion: '' }); fetchCategories(); } catch (err) { toast.error(err.response?.data?.message||'Error'); } };
-  const del = async () => { try { await adminAPI.deleteCategory(delId); toast.success('Categoría eliminada'); setDelId(null); fetchCategories(); } catch { toast.error('Error'); } };
+  const save = async (e) => {
+    e.preventDefault();
+    if (editor.nombre.trim().length < 3) { setError('El nombre necesita al menos 3 caracteres.'); return; }
+    setSaving(true);
+    try {
+      const body = { nombre: editor.nombre.trim(), descripcion: editor.descripcion.trim() };
+      if (editor.id) await adminAPI.updateCategory(editor.id, body); else await adminAPI.createCategory(body);
+      toast.success(editor.id ? 'Categoría actualizada' : 'Categoría creada');
+      setEditor(null);
+      load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
 
-  return <div className="flex min-h-[calc(100vh-4rem)]"><AdminSidebar /><div className="flex-1 p-6 overflow-y-auto">
-    <FadeIn><h1 className="text-2xl font-bold mb-6">Categorías</h1></FadeIn>
-    <div className="glass-strong p-6 mb-6 max-w-md rounded-2xl"><h3 className="text-lg font-bold mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-primary-500 rounded-full" />{editing?'Editar':'Nueva'} Categoría</h3><div className="space-y-3">
-      <input type="text" value={form.nombre} onChange={(e)=>setForm({...form, nombre: e.target.value})} className="input-field" placeholder="Nombre" />
-      <textarea value={form.descripcion} onChange={(e)=>setForm({...form, descripcion: e.target.value})} className="input-field" placeholder="Descripción" rows={2} />
-      <div className="flex gap-2"><Button onClick={save}>{editing?'Actualizar':'Crear'}</Button>{editing&&<Button variant="secondary" onClick={()=>{setEditing(null);setForm({nombre:'',descripcion:''});}}>Cancelar</Button>}</div>
-    </div></div>
-    <div className="glass-strong overflow-x-auto rounded-2xl"><table className="w-full text-sm"><thead className="bg-gray-50/50 dark:bg-gray-800/50"><tr><th className="text-left p-3 font-semibold">Nombre</th><th className="text-left p-3 font-semibold">Descripción</th><th className="text-left p-3 font-semibold">Slug</th><th className="text-left p-3 font-semibold">Acciones</th></tr></thead>
-    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">{categories.map((c) => <tr key={c.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/50 transition-colors">
-      <td className="p-3 font-medium">{c.nombre}</td><td className="p-3 text-gray-500">{c.descripcion||'—'}</td><td className="p-3 text-xs text-gray-400">{c.slug}</td>
-      <td className="p-3 flex gap-2"><Button variant="outline" size="sm" onClick={()=>{setEditing(c.id);setForm({nombre:c.nombre,descripcion:c.descripcion||''});}}>Editar</Button><Button variant="danger" size="sm" onClick={()=>setDelId(c.id)}>Eliminar</Button></td>
-    </tr>)}</tbody></table></div>
-    <ConfirmModal isOpen={!!delId} onClose={()=>setDelId(null)} onConfirm={del} title="Eliminar Categoría" message="Las recetas quedarán sin categoría." />
-  </div></div>;
+  const borrar = async () => {
+    setSaving(true);
+    try { await adminAPI.deleteCategory(del.id); toast.success('Categoría eliminada'); setDel(null); load(); } catch (err) { toast.error(errorMessage(err)); } finally { setSaving(false); }
+  };
+
+  return (
+    <AdminLayout
+      title="Categorías"
+      description={cats ? `${cats.length} categorías` : undefined}
+      actions={<Button onClick={() => { setError(''); setEditor({ ...VACIA }); }}>Nueva categoría</Button>}
+    >
+      {!cats ? <TableSkeleton cols={4} /> : cats.length === 0 ? (
+        <p className="well p-6 text-muted">No hay categorías. Crea la primera para que la gente pueda clasificar sus recetas.</p>
+      ) : (
+        <DataTable head={['Nombre', 'Descripción', 'Recetas', '']} caption="Categorías">
+          {cats.map((c) => (
+            <tr key={c.id}>
+              <td className="px-4 py-3 font-bold">{c.nombre}<p className="font-medium text-muted">/{c.slug}</p></td>
+              <td className="max-w-xs px-4 py-3 text-muted">{c.descripcion || 'Sin descripción'}</td>
+              <td className="px-4 py-3 tabular">{formatNumber(c.total_recetas)}</td>
+              <td className="px-4 py-3">
+                <div className="flex justify-end gap-1">
+                  <Button size="sm" variant="ghost" onClick={() => { setError(''); setEditor({ id: c.id, nombre: c.nombre, descripcion: c.descripcion || '' }); }}>Editar</Button>
+                  <Button size="sm" variant="danger-ghost" onClick={() => setDel(c)}>Eliminar</Button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      )}
+
+      <Modal isOpen={Boolean(editor)} onClose={() => setEditor(null)} title={editor?.id ? 'Editar categoría' : 'Nueva categoría'} size="sm">
+        {editor && (
+          <form onSubmit={save} className="space-y-4">
+            <Field label="Nombre" error={error}>
+              <input value={editor.nombre} onChange={(e) => { setEditor({ ...editor, nombre: e.target.value }); setError(''); }} className="field" maxLength={100} data-autofocus="" />
+            </Field>
+            <Field label="Descripción" optional>
+              <textarea value={editor.descripcion} onChange={(e) => setEditor({ ...editor, descripcion: e.target.value })} className="field" rows={3} maxLength={500} />
+            </Field>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="ghost" onClick={() => setEditor(null)}>Cancelar</Button>
+              <Button type="submit" loading={saving}>{editor.id ? 'Guardar' : 'Crear'}</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <ConfirmModal
+        isOpen={Boolean(del)}
+        onClose={() => setDel(null)}
+        onConfirm={borrar}
+        loading={saving}
+        title={`¿Eliminar “${del?.nombre}”?`}
+        message={del?.total_recetas ? `Sus ${formatNumber(del.total_recetas)} recetas quedarán sin categoría.` : 'No tiene recetas asociadas.'}
+        confirmText="Eliminar"
+      />
+    </AdminLayout>
+  );
 }

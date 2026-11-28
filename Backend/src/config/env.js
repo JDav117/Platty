@@ -1,9 +1,10 @@
 const Joi = require('joi');
 
 const envSchema = Joi.object({
-  PORT: Joi.number().default(3000),
+  NODE_ENV: Joi.string().valid('development', 'production', 'test').default('development'),
+  PORT: Joi.number().port().default(3000),
   SUPABASE_URL: Joi.string().uri().required(),
-  SUPABASE_ANON_KEY: Joi.string().required(),
+  SUPABASE_ANON_KEY: Joi.string().allow(''),
   SUPABASE_SERVICE_KEY: Joi.string().required(),
   JWT_SECRET: Joi.string().min(32).required(),
   JWT_EXPIRES_IN: Joi.string().default('24h'),
@@ -12,21 +13,44 @@ const envSchema = Joi.object({
   CLOUDINARY_API_KEY: Joi.string().required(),
   CLOUDINARY_API_SECRET: Joi.string().required(),
   SMTP_HOST: Joi.string().default('smtp.gmail.com'),
-  SMTP_PORT: Joi.number().default(587),
+  SMTP_PORT: Joi.number().port().default(587),
   SMTP_SECURE: Joi.boolean().default(false),
-  SMTP_USER: Joi.string().email().required(),
+  SMTP_USER: Joi.string().required(),
   SMTP_PASS: Joi.string().required(),
   EMAIL_FROM: Joi.string().email().required(),
   FRONTEND_URL: Joi.string().uri().default('http://localhost:5173'),
+  // Lista separada por comas de orígenes extra permitidos por CORS
+  // (por ejemplo, la URL de previsualización del despliegue).
+  CORS_ORIGINS: Joi.string().allow('').default(''),
+  // Detrás de un proxy (Render, Railway, Nginx) hace falta para que el
+  // limitador vea la IP real y no la del proxy. Número de saltos o "false".
+  TRUST_PROXY: Joi.alternatives().try(Joi.number().integer().min(0), Joi.boolean()).default(false),
+  // Google es opcional: sin credenciales reales el botón se oculta.
+  GOOGLE_CLIENT_ID: Joi.string().allow(''),
+  GOOGLE_CLIENT_SECRET: Joi.string().allow(''),
+  GOOGLE_CALLBACK_URL: Joi.string().uri().allow(''),
 }).unknown();
 
 const validateEnv = () => {
-  const { error, value } = envSchema.validate(process.env);
+  const { error, value } = envSchema.validate(process.env, { abortEarly: false });
   if (error) {
-    console.error('Error en variables de entorno:', error.message);
+    console.error('Error en variables de entorno:');
+    error.details.forEach((d) => console.error('  -', d.message));
     process.exit(1);
   }
   return value;
 };
 
-module.exports = { validateEnv };
+// Un ID de cliente real de Google termina así. El .env de ejemplo traía
+// "your_google_client_id", y con él el botón llevaba a un error de Google.
+const isGoogleConfigured = () => {
+  const id = process.env.GOOGLE_CLIENT_ID || '';
+  return id.endsWith('.apps.googleusercontent.com') && Boolean(process.env.GOOGLE_CLIENT_SECRET);
+};
+
+const allowedOrigins = () => {
+  const extra = (process.env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return [process.env.FRONTEND_URL || 'http://localhost:5173', ...extra];
+};
+
+module.exports = { validateEnv, isGoogleConfigured, allowedOrigins };

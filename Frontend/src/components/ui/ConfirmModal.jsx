@@ -1,14 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Modal from './Modal';
 import Button from './Button';
-export default function ConfirmModal({ isOpen, onClose, onConfirm, title, message, confirmText = 'Confirmar', variant = 'danger', requireText = '', loading }) {
+
+export default function ConfirmModal({
+  isOpen, onClose, onConfirm, title, message, confirmText = 'Confirmar', cancelText = 'Cancelar',
+  variant = 'danger', requireText = '', loading,
+}) {
   const [v, setV] = useState('');
-  return <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm">
-    <p className="text-gray-600 dark:text-gray-400 mb-4">{message}</p>
-    {requireText && <div className="mb-4"><p className="text-sm text-gray-500 mb-2">Escribe <strong>{requireText}</strong> para confirmar:</p><input type="text" value={v} onChange={(e) => setV(e.target.value)} className="input-field" placeholder={requireText} /></div>}
-    <div className="flex justify-end gap-3">
-      <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-      <Button variant={variant} onClick={onConfirm} disabled={requireText ? v !== requireText : false} loading={loading}>{confirmText}</Button>
-    </div>
-  </Modal>;
+  const inputId = useId();
+  useEffect(() => { if (!isOpen) setV(''); }, [isOpen]);
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title={title} description={message} size="sm">
+      <form
+        onSubmit={(e) => { e.preventDefault(); if (!requireText || v === requireText) onConfirm(); }}
+        className="space-y-5"
+      >
+        {requireText && (
+          <div>
+            <label htmlFor={inputId} className="label">Escribe {requireText} para confirmar</label>
+            <input id={inputId} type="text" value={v} onChange={(e) => setV(e.target.value)} className="field" autoComplete="off" data-autofocus="" />
+          </div>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          {/* En una acción destructiva el foco empieza en la opción segura. */}
+          <Button variant="ghost" onClick={onClose} data-autofocus={variant === 'danger' && !requireText ? '' : undefined}>{cancelText}</Button>
+          <Button type="submit" variant={variant} loading={loading} disabled={requireText ? v !== requireText : false}>
+            {confirmText}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
 }

@@ -1,39 +1,368 @@
+/* Hallmark · v2.0.0 · redesign: full · scope: site (landing page + app screens) · genre: playful · theme: Squeeze (dealt by fit: food, community, warm controls) over the new brand · shape: app screen (app), Index-led landing with a Stage hero (/) · posture: full palette (field orange-to-amber, signal orange, seal amber, cool foil petroleum), restrained in app tables
+ * critique: v2 only recoloured a template (gradient field, tile grid, white card); v3 recomposes around a food object: the dish served as a round plate with the logo's steam (signature), the latest recipes as a restaurant menu, a real recipe annotated with the four features, categories as large pills without counts, a mast footer.
+ * brand: platty_naranja_apetito.png · orange #FF7624 to amber #FFC130, ink #1F2837 (sampled from the logo), cream #FFFBF5 kept, petroleum #0F766E kept as secondary
+ * faces: Gabarito 800 (display, figures) + Manrope 500/700 (body), self-hosted
+ * motion: route crossfade, card photo morph into the recipe, one staggered entrance per page, scroll-driven section reveal (CSS view timeline, no JS), steam rising over the hero plate (3.6s, the one loop, paused off-screen), plates turning on hover in the menu, plates set down once on auth/404/empty states/explore header, the recipe card dropping onto the auth table, checks settling without overshoot, ingredient progress bar, heart pop; all of it off under prefers-reduced-motion
+ * waive: 12 (spring) · the favorite heart is the declared character moment; the playful genre allows one
+ * built: the project · redesign: full */
+
+@import '@fontsource/gabarito/700.css';
+@import '@fontsource/gabarito/800.css';
+@import '@fontsource-variable/manrope/index.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* ---- Marca: naranja apetito, muestreado del logo (OKLCH: L C H) ---- */
+    --brand-50: 97.4% 0.016 58.6;  --brand-100: 93.6% 0.039 57.4; --brand-200: 87.1% 0.08 54.1;
+    --brand-300: 79.9% 0.129 50.7; --brand-400: 75.2% 0.163 49.2; --brand-500: 71.8% 0.188 46.1;
+    --brand-600: 64.5% 0.187 42.5; --brand-700: 54% 0.161 40.8;   --brand-800: 45.2% 0.131 39.9;
+    --brand-900: 38.1% 0.102 39.7;
+
+    /* ---- Ámbar: el otro extremo del aro del logo ---- */
+    --accent-50: 98.5% 0.025 90;    --accent-100: 96% 0.06 90;     --accent-200: 92.5% 0.105 88;
+    --accent-300: 88.2% 0.135 86.7; --accent-400: 84.5% 0.162 83.1; --accent-500: 78.5% 0.163 74.8;
+    --accent-600: 69.9% 0.151 69.3; --accent-700: 58% 0.13 62;
+    --accent-ink: 27.5% 0.031 260.5;
+
+    /* ---- Petróleo: el contraste frío (antes era la marca) ---- */
+    --teal-50: 98.4% 0.014 180.7;  --teal-100: 95.3% 0.051 180.8; --teal-200: 91% 0.096 180.4;
+    --teal-300: 85.5% 0.138 181.1; --teal-400: 77.7% 0.152 181.9; --teal-500: 70.4% 0.14 182.5;
+    --teal-600: 51.1% 0.086 186.4; --teal-700: 43.7% 0.073 187;   --teal-800: 38.6% 0.063 188.4;
+    --teal-900: 29.4% 0.045 186.9;
+
+    --cream: 99.1% 0.008 75; --cream-100: 97.6% 0.02 80; --cream-200: 95.2% 0.022 72; --cream-300: 92.2% 0.03 68;
+    /* Azul noche del nombre "Platty" en el logo. */
+    --ink: 27.5% 0.031 260.5; --ink-500: 44.1% 0.041 263.2; --ink-600: 34% 0.036 263;
+    --ink-800: 23.5% 0.027 262.5; --ink-900: 20.9% 0.026 263.8;
+
+    /* ---- Semánticos, modo claro ---- */
+    --paper: var(--cream);
+    --paper-2: var(--cream-200);
+    --paper-3: var(--cream-300);
+    --surface: 100% 0 0;
+    --fg: var(--ink);
+    --muted: 44.1% 0.041 263.2;
+    --line: 89.5% 0.028 70;
+    --field: 66% 0.035 60;
+    /* Acción: naranja del logo con texto azul noche (5,5:1). */
+    --primary: var(--brand-500);
+    --primary-hover: var(--brand-400);
+    --primary-ink: var(--ink);
+    --primary-soft: var(--brand-50);
+    /* Texto y enlaces en naranja: el 700 llega a 5,3:1 sobre crema. */
+    --primary-text: var(--brand-700);
+    --focus: var(--brand-600);
+    --danger: 52% 0.19 27;
+    --danger-soft: 96% 0.03 27;
+    --danger-ink: 99% 0.01 27;
+    --success: 50% 0.1 175;
+    --success-soft: 95.5% 0.035 180;
+    --shadow: 30% 0.05 45;
+    /* Serie de las gráficas: validada en ambas superficies con el validador de dataviz. */
+    --chart-1: 64.5% 0.187 42.5;
+
+    --dur-micro: 120ms;
+    --dur-short: 220ms;
+    --dur-long: 420ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+    color-scheme: light;
+    accent-color: oklch(var(--brand-500));
+  }
+
+  /* El oscuro se deriva, no se invierte: papel azul noche, el naranja sube
+     un paso para conservar el contraste y el texto naranja pasa al 300. */
+  .dark {
+    --paper: var(--ink-900);
+    --paper-2: 24.5% 0.03 262;
+    --paper-3: 28.5% 0.034 262;
+    --surface: 25.2% 0.03 265;
+    --fg: 96.5% 0.012 80;
+    --muted: 80% 0.022 80;
+    --line: 33% 0.035 262;
+    --field: 54% 0.04 262;
+    --primary: var(--brand-500);
+    --primary-hover: var(--brand-400);
+    --primary-ink: var(--ink-900);
+    --primary-soft: 30% 0.06 45;
+    --primary-text: var(--brand-300);
+    --focus: var(--brand-300);
+    --danger: 71% 0.16 25;
+    --danger-soft: 30% 0.06 25;
+    --danger-ink: var(--ink-900);
+    --success: 77% 0.12 180;
+    --success-soft: 30% 0.05 185;
+    --shadow: 5% 0.02 264;
+    color-scheme: dark;
+    accent-color: oklch(var(--brand-500));
+  }
+
+  /* `clip`, no `hidden`: hidden rompe el `position: sticky` de la barra. */
+  html, body { overflow-x: clip; }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
+
   body {
-    @apply bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 transition-colors duration-300;
-    cursor: url('/chef-hat-cursor.svg') 16 16, auto;
+    @apply bg-paper font-sans text-base text-fg antialiased;
+    font-weight: 500;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
   }
-  a, button, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"]) {
-    cursor: url('/chef-hat-cursor.svg') 16 16, pointer;
+
+  h1, h2, h3, h4 {
+    @apply font-display text-fg;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
   }
-  * { @apply transition-colors duration-200; }
+  p, li { text-wrap: pretty; }
+
+  ::selection { background: oklch(var(--accent-300) / 0.55); color: oklch(var(--ink)); }
+
+  /* Foco visible e instantáneo en todo lo interactivo (nunca animado). */
+  :focus-visible {
+    outline: 3px solid oklch(var(--focus));
+    outline-offset: 2px;
+    transition: none;
+  }
+  :focus:not(:focus-visible) { outline: none; }
+
+  img, video { max-width: 100%; }
+
+  input, select, textarea, button { font: inherit; }
+
+  [hidden] { display: none !important; }
 }
 
 @layer components {
-  .btn-primary { @apply bg-primary-600 hover:bg-primary-700 text-white font-medium py-2 px-4 rounded-lg transition-all duration-200 disabled:opacity-50 hover:shadow-lg hover:shadow-primary-600/25 active:scale-[0.98]; }
-  .btn-secondary { @apply bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-medium py-2 px-4 rounded-lg transition-all duration-200 active:scale-[0.98]; }
-  .btn-danger { @apply bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition-all duration-200 hover:shadow-lg hover:shadow-red-600/25 active:scale-[0.98]; }
-  .input-field { @apply w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all duration-200; }
-  .card { @apply bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm rounded-xl shadow-sm border border-gray-200/50 dark:border-gray-800/50 transition-all duration-300; }
-  .card-hover { @apply card hover:shadow-lg hover:shadow-primary-600/5 hover:border-primary-500/20 hover:scale-[1.02]; }
-  .glass { @apply bg-white/60 dark:bg-gray-900/60 backdrop-blur-xl border border-white/20 dark:border-gray-800/30 shadow-lg; }
-  .glass-strong { @apply bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border border-white/30 dark:border-gray-800/40 shadow-xl; }
-  .gradient-text { @apply bg-gradient-to-r from-primary-400 via-primary-500 to-primary-700 bg-clip-text text-transparent; }
-  .gradient-bg { @apply bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900; }
-  .gradient-bg-animated { @apply bg-gradient-to-r from-primary-600 via-primary-500 to-primary-700 bg-[length:200%_200%] animate-gradient; }
-  .glow-border { @apply border border-primary-500/20 hover:border-primary-500/40 transition-colors duration-300; }
-  .glow-ring { @apply ring-1 ring-primary-500/10 hover:ring-primary-500/30 transition-all duration-300; }
+  /* ---- Controles ---- */
+  .field {
+    @apply block w-full rounded-control border-2 border-field/60 bg-surface px-3.5 py-2.5 text-base text-fg placeholder:text-muted/70;
+    transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+  }
+  .field:hover { @apply border-field; }
+  .field:focus-visible { @apply border-primary; outline-offset: 1px; }
+  .field[aria-invalid='true'] { @apply border-danger; }
+  /* El chevron lo dibuja el componente Select con un icono en currentColor. */
+  select.field { @apply pr-10; appearance: none; }
+  .label { @apply mb-1.5 block text-sm font-bold text-fg; }
+  .hint { @apply mt-1.5 text-sm text-muted; }
+  .error-text { @apply mt-1.5 text-sm font-bold text-danger; }
+
+  /* ---- Superficies ---- */
+  .card { @apply rounded-card border border-line bg-surface; }
+  .well { @apply rounded-card bg-paper-2; }
+
+  .container-page { @apply mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8; }
+
+  .link {
+    @apply font-bold text-primary-text underline decoration-2 underline-offset-4;
+    text-decoration-color: oklch(var(--primary) / 0.45);
+    transition: text-decoration-color var(--dur-short) var(--ease-out);
+  }
+  .link:hover { text-decoration-color: oklch(var(--accent-500)); }
+
+  .tabular { font-variant-numeric: tabular-nums lining-nums; }
+
+  /* ---- Diálogo nativo ---- */
+  .sheet {
+    @apply m-auto w-[calc(100%-2rem)] rounded-tile border border-line bg-surface p-0 text-fg shadow-dialog;
+    max-height: min(90dvh, 48rem);
+    overscroll-behavior: contain;
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+    transition:
+      opacity var(--dur-short) var(--ease-in),
+      transform var(--dur-short) var(--ease-in),
+      overlay var(--dur-short) var(--ease-in) allow-discrete,
+      display var(--dur-short) var(--ease-in) allow-discrete;
+  }
+  .sheet[open] {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--dur-long);
+    transition-timing-function: var(--ease-out);
+  }
+  @starting-style {
+    .sheet[open] { opacity: 0; transform: translateY(8px) scale(0.97); }
+  }
+  .sheet::backdrop {
+    background: oklch(var(--ink-900) / 0);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    transition:
+      background-color var(--dur-short) var(--ease-in),
+      overlay var(--dur-short) var(--ease-in) allow-discrete,
+      display var(--dur-short) var(--ease-in) allow-discrete;
+  }
+  .sheet[open]::backdrop { background: oklch(var(--ink-900) / 0.55); transition-duration: var(--dur-long); }
+  @starting-style {
+    .sheet[open]::backdrop { background: oklch(var(--ink-900) / 0); }
+  }
+
+  /* ---- Menú de cuenta (Popover API) ---- */
+  .user-menu {
+    position: fixed;
+    inset: 4.25rem max(1rem, calc((100% - 76rem) / 2 + 1rem)) auto auto;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    transform-origin: top right;
+    transition:
+      opacity var(--dur-short) var(--ease-in),
+      transform var(--dur-short) var(--ease-in),
+      overlay var(--dur-short) var(--ease-in) allow-discrete,
+      display var(--dur-short) var(--ease-in) allow-discrete;
+  }
+  .user-menu:popover-open { opacity: 1; transform: none; transition-timing-function: var(--ease-out); }
+  @starting-style {
+    .user-menu:popover-open { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  }
+
+  /* ---- Carga ---- */
+  .skeleton { @apply relative overflow-hidden rounded-control bg-paper-2; }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 animate-shimmer;
+    background: linear-gradient(90deg, transparent, oklch(var(--surface) / 0.6), transparent);
+  }
+
+  /* ---- Una entrada por página: escalonada por --i, visible sin JS ---- */
+  .reveal { animation: rise 520ms var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 10) * 45ms); }
+
+  /* ---- Campo cálido: el aro del logo, de naranja a ámbar ---- */
+  .warm-field {
+    background-color: oklch(var(--brand-500));
+    background-image:
+      radial-gradient(60% 80% at 85% 10%, oklch(var(--accent-300) / 0.55), transparent 70%),
+      linear-gradient(115deg, oklch(var(--brand-500)), oklch(var(--brand-400)) 45%, oklch(var(--accent-400)));
+    color: oklch(var(--ink));
+  }
+  .dark .warm-field {
+    background-image:
+      radial-gradient(60% 80% at 85% 10%, oklch(var(--accent-400) / 0.35), transparent 70%),
+      linear-gradient(115deg, oklch(var(--brand-600)), oklch(var(--brand-500)) 50%, oklch(var(--accent-500)));
+  }
+  /* Velo suave para bandas claras (cabecera de Explorar, portada del perfil). */
+  .warm-wash {
+    background-image: linear-gradient(115deg, oklch(var(--brand-100)), oklch(var(--accent-100)));
+  }
+  .dark .warm-wash {
+    background-image: linear-gradient(115deg, oklch(var(--brand-900) / 0.55), oklch(var(--accent-700) / 0.25));
+  }
+
+  /* ---- Tintes por categoría: el color sigue a la categoría, siempre el mismo ---- */
+  .tint-orange { background-color: oklch(var(--brand-100)); color: oklch(var(--brand-800)); }
+  .tint-amber { background-color: oklch(var(--accent-100)); color: oklch(var(--ink)); }
+  .tint-teal { background-color: oklch(var(--teal-100)); color: oklch(var(--teal-800)); }
+  .tint-cream { background-color: oklch(var(--cream-300)); color: oklch(var(--ink)); }
+  .dark .tint-orange { background-color: oklch(var(--brand-900) / 0.7); color: oklch(var(--brand-200)); }
+  .dark .tint-amber { background-color: oklch(var(--accent-700) / 0.35); color: oklch(var(--accent-200)); }
+  .dark .tint-teal { background-color: oklch(var(--teal-900) / 0.8); color: oklch(var(--teal-200)); }
+  .dark .tint-cream { background-color: oklch(var(--paper-3)); color: oklch(var(--fg)); }
+
+  /* ---- Vapor sobre la tarjeta del hero (el vapor del logo) ---- */
+  .steam path {
+    stroke-dasharray: 60;
+    animation: steam 3.6s var(--ease-in-out) infinite;
+    animation-delay: calc(var(--d, 0) * 0.6s);
+  }
+  /* Fuera de pantalla los bucles se detienen (clase puesta por un IntersectionObserver). */
+  .is-offscreen .steam path { animation-play-state: paused; }
+
+  /* El plato se sirve: baja girando un cuarto de vuelta y se asienta (una vez). */
+  .mesa-plato { animation: plate-set 720ms var(--ease-out) both; }
+  /* La tarjeta cae sobre la mesa justo después del plato. */
+  .tarjeta-mesa { animation: card-drop 560ms var(--ease-out) 280ms both; }
+  /* Marcar un ingrediente o un paso: el control se asienta desde un poco más pequeño (sin rebote). */
+  .pop, .pop-check:checked { animation: pop 260ms var(--ease-out); }
+
+  /* El plato gira un poco al pasar el puntero por su fila de la carta. */
+  .plate-spin { transition: transform var(--dur-long) var(--ease-out); }
+  .group:hover .plate-spin { transform: rotate(-14deg) scale(1.06); }
+
+  /* Ícono que se balancea al pasar el puntero por su tarjeta. */
+  .wiggle-on-hover { transition: transform var(--dur-short) var(--ease-out); }
+  .group:hover .wiggle-on-hover { transform: rotate(-10deg) scale(1.08); }
+
+  /* Flecha que avanza un poco al pasar el puntero. */
+  .nudge { transition: transform var(--dur-short) var(--ease-out); }
+  .group:hover .nudge, a:hover > .nudge, button:hover > .nudge { transform: translateX(3px); }
 }
 
-@layer utilities {
-  .animate-fade-in { animation: fadeIn 0.6s ease-out forwards; }
-  .animate-slide-up { animation: slideUp 0.6s ease-out forwards; }
-  .stagger-1 { animation-delay: 0.1s; }
-  .stagger-2 { animation-delay: 0.2s; }
-  .stagger-3 { animation-delay: 0.3s; }
-  .stagger-4 { animation-delay: 0.4s; }
+/* ---- Aparición al hacer scroll, solo CSS (scroll-driven animations) ----
+   Sin soporte o con "reducir movimiento", el contenido simplemente está ahí. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes plate-set {
+  from { opacity: 0; transform: scale(0.9) rotate(-28deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes card-drop {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  from { transform: scale(0.78); }
+  to { transform: none; }
+}
+@keyframes steam {
+  0% { stroke-dashoffset: 60; opacity: 0; transform: translateY(6px); }
+  35% { opacity: 0.9; }
+  100% { stroke-dashoffset: 0; opacity: 0; transform: translateY(-10px); }
+}
+
+/* ---- Transiciones entre rutas (View Transitions API) ---- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-short);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-group(recipe-hero) {
+  animation-duration: var(--dur-long);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(recipe-hero),
+::view-transition-new(recipe-hero) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Todo movimiento espacial se apaga con "reducir movimiento"; los cambios de
+   estado siguen ocurriendo, solo que al instante. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton::after { display: none; }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
 }

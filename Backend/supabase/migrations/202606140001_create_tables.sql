@@ -38,6 +38,13 @@ CREATE TABLE IF NOT EXISTS usuarios (
   rol             VARCHAR(20) NOT NULL DEFAULT 'usuario' CHECK (rol IN ('usuario', 'admin')),
   is_active       BOOLEAN NOT NULL DEFAULT TRUE,
   token_version   INT NOT NULL DEFAULT 0,
+  -- Antes estas tres columnas llegaban en 202606160001, pero el INSERT del
+  -- administrador al final de este archivo ya usaba email_verified: en una
+  -- base nueva la migracion inicial fallaba. La migracion posterior usa
+  -- ADD COLUMN IF NOT EXISTS, asi que tenerlas aqui no la rompe.
+  email_verified  BOOLEAN NOT NULL DEFAULT FALSE,
+  otp_code        VARCHAR(6) DEFAULT NULL,
+  otp_expires     TIMESTAMPTZ DEFAULT NULL,
   reset_token     VARCHAR(255) DEFAULT NULL,
   reset_expires   TIMESTAMPTZ DEFAULT NULL,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -227,7 +234,8 @@ INSERT INTO categorias (nombre, slug) VALUES
   ('Pastas', 'pastas')
 ON CONFLICT (slug) DO NOTHING;
 
--- Password: admin123 (bcrypt hash)
+-- Password: admin123 (bcrypt hash). CAMBIALA tras el primer inicio de sesion:
+-- el servidor avisa en cada arranque mientras siga siendo la sembrada.
 INSERT INTO usuarios (nombre1, apellido1, email, contraseña, rol, email_verified)
 VALUES (
   'Admin', 'Platty',
