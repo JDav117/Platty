@@ -15,8 +15,11 @@ const envSchema = Joi.object({
   SMTP_HOST: Joi.string().default('smtp.gmail.com'),
   SMTP_PORT: Joi.number().port().default(587),
   SMTP_SECURE: Joi.boolean().default(false),
-  SMTP_USER: Joi.string().required(),
-  SMTP_PASS: Joi.string().required(),
+  // Con BREVO_API_KEY el correo va por la API de Brevo y SMTP no hace falta
+  // (Render gratis bloquea los puertos SMTP).
+  BREVO_API_KEY: Joi.string().allow(''),
+  SMTP_USER: Joi.when('BREVO_API_KEY', { is: Joi.string().min(1).required(), then: Joi.string().allow(''), otherwise: Joi.string().required() }),
+  SMTP_PASS: Joi.when('BREVO_API_KEY', { is: Joi.string().min(1).required(), then: Joi.string().allow(''), otherwise: Joi.string().required() }),
   EMAIL_FROM: Joi.string().email().required(),
   FRONTEND_URL: Joi.string().uri().default('http://localhost:5173'),
   // Lista separada por comas de orígenes extra permitidos por CORS
