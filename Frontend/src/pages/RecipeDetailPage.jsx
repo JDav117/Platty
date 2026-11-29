@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { HiArrowLeft, HiOutlineEmojiSad } from 'react-icons/hi';
 import { toast } from 'sonner';
 import { useAuthStore } from '../store/authStore';
@@ -55,6 +55,15 @@ export default function RecipeDetailPage() {
     [recipe, porciones, base]
   );
   useDocumentTitle(recipe?.titulo || 'Receta');
+
+  // Un aviso de comentario abre la receta en #comentarios: se baja hasta
+  // ahí cuando la receta (y su sección de comentarios) ya está pintada.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (status !== 'ready' || !hash) return undefined;
+    const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }), 300);
+    return () => clearTimeout(t);
+  }, [status, hash]);
 
   // ¿Esta receta ya está en la lista de compras, y para cuántas personas?
   const [enLista, setEnLista] = useState(null);

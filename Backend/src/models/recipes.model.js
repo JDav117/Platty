@@ -38,7 +38,7 @@ const ORDENES = {
 };
 
 const RecipesModel = {
-  findAll: async ({ page = 1, limit = 12, categoria_id, search, dificultad, tiempo_max, ordenar, usuario_id } = {}) => {
+  findAll: async ({ page = 1, limit = 12, categoria_id, search, dificultad, tiempo_max, ordenar, usuario_id, usuario_ids } = {}) => {
     const supabase = getClient();
     const offset = (page - 1) * limit;
 
@@ -46,6 +46,7 @@ const RecipesModel = {
 
     if (categoria_id) query = query.eq('categoria_id', categoria_id);
     if (usuario_id) query = query.eq('usuario_id', usuario_id);
+    if (Array.isArray(usuario_ids)) query = query.in('usuario_id', usuario_ids);
     if (dificultad) query = query.eq('dificultad', dificultad);
     if (tiempo_max) query = query.lte('tiempo_preparacion', tiempo_max);
 

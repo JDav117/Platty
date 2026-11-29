@@ -26,10 +26,20 @@ const subirImagenes = (files) => Promise.all(
 
 const fkError = (error) => error?.code === '23503';
 
-router.get('/', validate(listRecipesSchema, 'query'), async (req, res) => {
+router.get('/', optionalAuth, validate(listRecipesSchema, 'query'), async (req, res) => {
   try {
     const { page, limit } = buildPagination(req.query.page, req.query.limit || 12);
+    // "Siguiendo": solo las recetas de los cocineros que sigue quien pide.
+    let usuario_ids;
+    if (req.query.siguiendo) {
+      if (!req.usuario) return res.status(401).json({ success: false, message: 'Inicia sesión para ver a quienes sigues' });
+      const { data: seguidos, error: sErr } = await getClient().from('seguidores').select('seguido_id').eq('seguidor_id', req.usuario.id);
+      if (sErr) throw sErr;
+      usuario_ids = seguidos.map((s) => s.seguido_id);
+      if (!usuario_ids.length) return res.json({ success: true, data: [], total: 0, page, limit, sigue_a: 0 });
+    }
     const result = await RecipesModel.findAll({
+      usuario_ids,
       page,
       limit,
       categoria_id: req.query.categoria_id || null,

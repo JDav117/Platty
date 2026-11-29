@@ -23,6 +23,13 @@ export const usersAPI = {
   closeSessions: () => api.post('/users/close-sessions'),
   deactivateAccount: () => api.post('/users/deactivate'),
   deleteAccount: (contraseña) => api.delete('/users/account', { data: { contraseña, confirmacion: 'ELIMINAR' } }),
+  follow: (id) => api.post(`/users/${id}/seguir`),
+};
+
+export const notificationsAPI = {
+  getAll: (limit = 20) => api.get('/notificaciones', { params: { limit } }),
+  unread: () => api.get('/notificaciones/no-leidas'),
+  markRead: (ids) => api.patch('/notificaciones/leidas', ids ? { ids } : {}),
 };
 
 export const recipesAPI = {

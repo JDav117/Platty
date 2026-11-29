@@ -9,6 +9,7 @@ import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
 import Logo from '../ui/Logo';
 import { fullName } from '../../utils/formatters';
+import NotificationBell from './NotificationBell';
 
 function ThemeToggle({ className = '' }) {
   const toggleTheme = useUIStore((s) => s.toggleTheme);
@@ -108,6 +109,7 @@ export default function Navbar() {
                 <Button size="sm" className="hidden md:inline-flex" onClick={() => navigate('/crear-receta')}>
                   <HiPlus className="h-4 w-4" aria-hidden="true" />Publicar receta
                 </Button>
+                <NotificationBell />
                 <ThemeToggle />
                 <UserMenu user={user} onLogout={() => { logout(); navigate('/'); }} />
               </>

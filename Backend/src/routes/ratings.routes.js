@@ -7,6 +7,7 @@ const { ratingSchema } = require('../validations/user.schema');
 const RecipesModel = require('../models/recipes.model');
 const { getClient } = require('../config/db');
 const { serverError, parseId } = require('../utils/helpers');
+const { notificar } = require('../services/notifications.service');
 
 const resumen = async (recetaId) => {
   const { data, error } = await getClient().from('ratings').select('puntaje').eq('receta_id', recetaId);
@@ -36,6 +37,8 @@ router.post('/', authMiddleware, writeLimiter, validate(ratingSchema), async (re
       .select()
       .single();
     if (error) throw error;
+
+    await notificar({ usuarioId: receta.usuario_id, actorId: req.usuario.id, tipo: 'calificacion', recetaId: receta_id, puntaje });
 
     res.json({ success: true, message: 'Calificación registrada', data, resumen: await resumen(receta_id) });
   } catch (error) {

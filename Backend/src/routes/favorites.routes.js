@@ -7,6 +7,7 @@ const { favoriteSchema } = require('../validations/user.schema');
 const RecipesModel = require('../models/recipes.model');
 const { getClient } = require('../config/db');
 const { serverError, parseId, buildPagination } = require('../utils/helpers');
+const { notificar, retirar } = require('../services/notifications.service');
 
 router.get('/', authMiddleware, async (req, res) => {
   try {
@@ -51,7 +52,8 @@ router.post('/toggle', authMiddleware, writeLimiter, validate(favoriteSchema), a
     const { receta_id } = req.body;
     const supabase = getClient();
 
-    if (!(await RecipesModel.exists(receta_id))) {
+    const receta = await RecipesModel.getOwnerId(receta_id);
+    if (!receta) {
       return res.status(404).json({ success: false, message: 'Receta no encontrada' });
     }
 
@@ -66,6 +68,7 @@ router.post('/toggle', authMiddleware, writeLimiter, validate(favoriteSchema), a
     if (delError) throw delError;
 
     if (borrados && borrados.length > 0) {
+      await retirar({ usuarioId: receta.usuario_id, actorId: req.usuario.id, tipo: 'favorito', recetaId: receta_id });
       return res.json({ success: true, message: 'Eliminado de favoritos', favorito: false, total: await contarFavoritos(receta_id) });
     }
 
@@ -73,6 +76,7 @@ router.post('/toggle', authMiddleware, writeLimiter, validate(favoriteSchema), a
       .from('favoritos')
       .upsert({ usuario_id: req.usuario.id, receta_id }, { onConflict: 'usuario_id,receta_id', ignoreDuplicates: true });
     if (insError) throw insError;
+    await notificar({ usuarioId: receta.usuario_id, actorId: req.usuario.id, tipo: 'favorito', recetaId: receta_id });
 
     res.json({ success: true, message: 'Añadido a favoritos', favorito: true, total: await contarFavoritos(receta_id) });
   } catch (error) {

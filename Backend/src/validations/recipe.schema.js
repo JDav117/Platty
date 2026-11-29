@@ -153,6 +153,8 @@ const listRecipesSchema = Joi.object({
   dificultad: Joi.string().valid('facil', 'media', 'dificil'),
   tiempo_max: Joi.number().integer().min(1).max(10080),
   ordenar: Joi.string().valid('recientes', 'rating', 'populares', 'comentarios', 'rapidas'),
+  // Solo recetas de quienes sigue el usuario (exige sesión).
+  siguiendo: Joi.boolean(),
 }).unknown(false);
 
 const categorySchema = Joi.object({
