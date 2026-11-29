@@ -147,3 +147,13 @@ test('uploadToCloudinary sin configurar responde 503 con mensaje para el usuario
     if (antes === undefined) delete process.env.CLOUDINARY_API_KEY; else process.env.CLOUDINARY_API_KEY = antes;
   }
 });
+
+test('vista previa: escapa el HTML y pide la foto a 1200x630', () => {
+  const { escapar, imagenParaRedes } = require('../src/routes/share.routes');
+  assert.equal(escapar('<script>alert("x")</script> & \'y\''), '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &#39;y&#39;');
+  assert.equal(
+    imagenParaRedes('https://res.cloudinary.com/demo/image/upload/v1/yum_yum/a.jpg'),
+    'https://res.cloudinary.com/demo/image/upload/c_fill,g_auto,w_1200,h_630,q_auto,f_jpg/v1/yum_yum/a.jpg'
+  );
+  assert.match(imagenParaRedes(null), /android-chrome-512x512\.png$/);
+});

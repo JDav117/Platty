@@ -83,7 +83,7 @@ export default function Home() {
     <div className="container-page py-8 md:py-12">
       <header className="warm-wash relative overflow-hidden rounded-tile px-5 py-7 sm:px-8 sm:py-9">
         {/* Los platos de esta página, servidos en la cabecera. */}
-        <div className="pointer-events-none absolute -bottom-10 right-10 hidden items-end lg:flex" aria-hidden="true">
+        <div className="pointer-events-none absolute -bottom-10 right-10 hidden items-end xl:flex" aria-hidden="true">
           {state.recipes.filter((r) => recipeImage(r)).slice(0, 3).map((r, i) => (
             <div key={r.id} className={`relative ${i ? '-ml-6' : ''}`} style={{ zIndex: 3 - i }}>
               {i === 0 && <Steam className="absolute -top-12 left-1/2 h-12 w-20 -translate-x-1/2 text-brand-300" />}
@@ -106,23 +106,25 @@ export default function Home() {
               {state.status === 'loading' && 'Buscando…'}
             </p>
           </div>
-          <Button as={Link} to="/crear-receta" size="sm" className="md:hidden">
+          {user && <Button as={Link} to="/crear-receta" size="sm" className="md:hidden">
             <HiPlus className="h-4 w-4" aria-hidden="true" />Publicar
-          </Button>
+          </Button>}
         </div>
       </header>
 
       <div className="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
         <SearchBar value={q} onSearch={(v) => update({ q: v })} placeholder="Busca por plato, ingrediente o categoría" label="Buscar recetas" busy={state.status === 'loading'} />
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
-          <Select aria-label="Ordenar por" value={orden} onChange={(e) => update({ orden: e.target.value })}>
+        {/* En el teléfono los filtros se deslizan de lado, como las categorías:
+            en tres columnas de 110 px el texto quedaba cortado. */}
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
+          <Select className="min-w-[12.5rem] shrink-0 sm:min-w-0" aria-label="Ordenar por" value={orden} onChange={(e) => update({ orden: e.target.value })}>
             {ORDENES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
-          <Select aria-label="Dificultad" value={dificultad} onChange={(e) => update({ dificultad: e.target.value })}>
+          <Select className="min-w-[12.5rem] shrink-0 sm:min-w-0" aria-label="Dificultad" value={dificultad} onChange={(e) => update({ dificultad: e.target.value })}>
             <option value="">Toda dificultad</option>
             {DIFICULTADES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
           </Select>
-          <Select aria-label="Tiempo de preparación" value={tiempo} onChange={(e) => update({ tiempo: e.target.value })}>
+          <Select className="min-w-[12.5rem] shrink-0 sm:min-w-0" aria-label="Tiempo de preparación" value={tiempo} onChange={(e) => update({ tiempo: e.target.value })}>
             {TIEMPOS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </Select>
         </div>

@@ -91,3 +91,13 @@ test('la lista de compras exige sesión', async () => {
     assert.equal(res.status, 401, `${method} ${path}`);
   }
 });
+
+test('la vista previa al compartir es HTML con Open Graph y su propia CSP', async () => {
+  const res = await fetch(`${base}/r/nombre%3Cscript%3E`);
+  assert.equal(res.status, 404);
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  assert.match(res.headers.get('content-security-policy'), /default-src 'none'; img-src https:/);
+  const html = await res.text();
+  assert.match(html, /<meta property="og:image" content="http/);
+  assert.doesNotMatch(html, /<script/i);
+});

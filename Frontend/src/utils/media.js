@@ -29,3 +29,14 @@ export const sizedImage = (url, width) => {
 };
 
 export const recipeImage = (recipe, width = 800) => sizedImage(recipe?.imagenes?.[0]?.url, width);
+
+// Enlace para compartir una receta: lo sirve el backend en /r/<slug> con las
+// etiquetas Open Graph (foto, título y descripción) que WhatsApp y las redes
+// leen para la vista previa, y desde ahí lleva a la receta en la app.
+// Con VITE_API_URL absoluta (backend en otro dominio) se usa ese dominio; si
+// no, el mismo origen (en desarrollo, el proxy de Vite).
+export const shareUrl = (slug) => {
+  const api = import.meta.env.VITE_API_URL;
+  const base = api && /^https?:\/\//.test(api) ? new URL(api).origin : window.location.origin;
+  return `${base}/r/${encodeURIComponent(slug)}`;
+};

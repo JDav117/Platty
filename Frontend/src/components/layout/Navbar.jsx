@@ -113,6 +113,7 @@ export default function Navbar() {
               </>
             ) : (
               <>
+                <NavLink to="/explorar" className={(a) => `${navLink(a)} hidden sm:inline-flex`} viewTransition>Explorar</NavLink>
                 <ThemeToggle />
                 <Button as={Link} to="/login" variant="ghost" size="sm">Iniciar sesión</Button>
                 <Button as={Link} to="/register" variant="cta" size="sm" className="hidden sm:inline-flex">Crear cuenta</Button>
