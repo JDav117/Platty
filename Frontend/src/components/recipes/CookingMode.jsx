@@ -6,7 +6,7 @@ import { formatIngrediente } from '../../utils/formatters';
 // Modo cocina: un paso a la vez en letra grande, con flechas del teclado y la
 // pantalla encendida (Screen Wake Lock) mientras está abierto: nadie quiere
 // tocar el teléfono con las manos en la masa.
-export default function CookingMode({ open, onClose, recipe }) {
+export default function CookingMode({ open, onClose, recipe, porciones }) {
   const ref = useRef(null);
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
@@ -93,6 +93,7 @@ export default function CookingMode({ open, onClose, recipe }) {
           <div className="flex-1 overflow-y-auto">
             {verIngredientes ? (
               <ul className="mx-auto max-w-2xl divide-y divide-line px-6 py-8">
+                {porciones && <li className="pb-4 text-lg text-muted">Cantidades para {porciones === 1 ? '1 persona' : `${porciones} personas`}</li>}
                 {recipe.ingredientes.map((ing) => (
                   <li key={ing.id} className="flex items-baseline gap-4 py-4 text-xl">
                     <span className="min-w-28 shrink-0 font-display font-extrabold tabular text-primary-text">

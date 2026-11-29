@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  HiCheck, HiClock, HiOutlineFire, HiOutlinePencil, HiOutlinePlay, HiOutlineShare, HiOutlineTrash, HiStar,
+  HiCheck, HiClock, HiMinus, HiOutlineFire, HiPlus, HiOutlinePencil, HiOutlinePlay, HiOutlineShare, HiOutlineTrash, HiStar,
 } from 'react-icons/hi';
 import RecipeGallery from '../ui/RecipeGallery';
 import Avatar from '../ui/Avatar';
@@ -37,7 +37,34 @@ function ShareButton({ recipe }) {
   );
 }
 
-function Ingredientes({ ingredientes }) {
+// Para cuántas personas se cocina: las cantidades se recalculan al momento.
+function Porciones({ value, base, onChange }) {
+  const persona = (n) => (n === 1 ? '1 persona' : `${n} personas`);
+  const boton = 'grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-line bg-surface text-fg transition-[transform,border-color] duration-micro hover:border-fg active:scale-95 disabled:pointer-events-none disabled:opacity-40';
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-control bg-surface/70 p-2 pl-4">
+      <span className="font-bold">Porciones</span>
+      <div className="flex items-center gap-2" role="group" aria-label="Porciones">
+        <button type="button" className={boton} onClick={() => onChange(value - 1)} disabled={value <= 1} aria-label="Una persona menos">
+          <HiMinus className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <output aria-live="polite" className="min-w-[6.5rem] text-center font-display text-xl font-extrabold tabular">
+          {persona(value)}
+        </output>
+        <button type="button" className={boton} onClick={() => onChange(value + 1)} disabled={value >= 50} aria-label="Una persona más">
+          <HiPlus className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+      {value !== base && (
+        <button type="button" onClick={() => onChange(base)} className="link w-full whitespace-nowrap text-left text-sm">
+          Volver a {persona(base)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Ingredientes({ ingredientes, porciones, porcionesBase, onPorciones }) {
   const [hechos, setHechos] = useState(() => new Set());
   const toggle = (id) => setHechos((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
@@ -47,6 +74,7 @@ function Ingredientes({ ingredientes }) {
         <h2 id="ingredientes" className="text-2xl">Ingredientes</h2>
         <span className="text-sm text-muted tabular">{hechos.size}/{ingredientes.length} listos</span>
       </div>
+      {onPorciones && <Porciones value={porciones} base={porcionesBase} onChange={onPorciones} />}
       {/* Progreso de la compra: se llena mientras marcas lo que ya tienes. */}
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
         <div className="h-full origin-left rounded-full bg-primary transition-transform duration-long ease-out" style={{ transform: `scaleX(${ingredientes.length ? hechos.size / ingredientes.length : 0})` }} />
@@ -59,7 +87,8 @@ function Ingredientes({ ingredientes }) {
               <label className="flex cursor-pointer items-start gap-3 py-3">
                 <input type="checkbox" checked={listo} onChange={() => toggle(ing.id)} className="pop-check form-checkbox mt-1 h-5 w-5 shrink-0 rounded-md border-2 border-field text-primary-text focus:ring-0 focus:ring-offset-0" />
                 <span className={`transition-opacity duration-short ${listo ? 'opacity-50 line-through' : ''}`}>
-                  <span className="font-display font-extrabold tabular text-primary-text">
+                  {/* La clave cambia con la cantidad: al ajustar porciones, el número se asienta. */}
+                  <span key={ing.cantidad} className={`inline-block font-display font-extrabold tabular text-primary-text ${porciones !== porcionesBase ? 'pop' : ''}`}>
                     {formatIngrediente(ing.cantidad, ing.unidad)}
                   </span>{' '}
                   {ing.nombre}
@@ -136,6 +165,7 @@ function Distribucion({ resumen }) {
 
 export default function RecipeDetail({
   recipe, resumen, onRate, rating, rateBusy, onFavorite, isFavorito, favCount, isOwner, canInteract, onEdit, onDelete, onCook,
+  porciones, porcionesBase, onPorciones,
 }) {
   if (!recipe) return null;
   const dificultad = DIFICULTADES.find((d) => d.value === recipe.dificultad);
@@ -202,7 +232,7 @@ export default function RecipeDetail({
 
       <div className="mt-12 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-12">
         <div className="space-y-8 lg:sticky lg:top-24 lg:self-start">
-          <Ingredientes ingredientes={recipe.ingredientes || []} />
+          <Ingredientes ingredientes={recipe.ingredientes || []} porciones={porciones} porcionesBase={porcionesBase} onPorciones={onPorciones} />
 
           <section aria-labelledby="calificar" className="rounded-card border border-line p-5 sm:p-6">
             <h2 id="calificar" className="text-xl">{isOwner ? 'Calificaciones' : '¿La preparaste?'}</h2>

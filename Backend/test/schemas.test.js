@@ -101,3 +101,14 @@ test('editar un comentario valida el contenido', () => {
 test('editar perfil exige al menos un campo', () => {
   assert.ok(updateProfileSchema.validate({}, opts).error);
 });
+
+test('porciones: 4 por defecto, entre 1 y 50, y opcional al editar', () => {
+  assert.equal(createRecipeSchema.validate(receta(), opts).value.porciones, 4);
+  assert.equal(createRecipeSchema.validate(receta({ porciones: '6' }), opts).value.porciones, 6);
+  assert.ok(createRecipeSchema.validate(receta({ porciones: '0' }), opts).error);
+  assert.ok(createRecipeSchema.validate(receta({ porciones: '51' }), opts).error);
+  assert.ok(createRecipeSchema.validate(receta({ porciones: '2.5' }), opts).error);
+  const { error, value } = updateRecipeSchema.validate({ titulo: 'Arepas' }, opts);
+  assert.equal(error, undefined);
+  assert.equal(value.porciones, undefined);
+});

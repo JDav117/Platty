@@ -98,6 +98,9 @@ const checkVideo = (value, helpers) => {
   return value;
 };
 
+// Para cuántas personas rinde la receta.
+const porcionesSchema = Joi.number().integer().min(1).max(50).messages({ 'number.base': 'Las porciones deben ser un número entero entre 1 y 50', 'number.integer': 'Las porciones deben ser un número entero entre 1 y 50', 'number.min': 'Las porciones deben ser un número entero entre 1 y 50', 'number.max': 'Las porciones deben ser un número entero entre 1 y 50' });
+
 const createRecipeSchema = Joi.object({
   titulo: Joi.string().trim().min(3).max(200).required().messages({
     'string.min': 'El título debe tener al menos 3 caracteres',
@@ -108,6 +111,7 @@ const createRecipeSchema = Joi.object({
   }),
   tiempo_preparacion: Joi.number().integer().min(1).max(10080).required(),
   dificultad: Joi.string().valid('facil', 'media', 'dificil').required(),
+  porciones: porcionesSchema.default(4),
   categoria_id: Joi.number().integer().positive().required(),
   ingredientes: jsonArrayOf(ingredientSchema, { max: MAX_INGREDIENTES }).required(),
   pasos: jsonArrayOf(pasoSchema, { max: MAX_PASOS }).required(),
@@ -132,6 +136,7 @@ const updateRecipeSchema = Joi.object({
   descripcion: Joi.string().trim().min(10).max(2000),
   tiempo_preparacion: Joi.number().integer().min(1).max(10080),
   dificultad: Joi.string().valid('facil', 'media', 'dificil'),
+  porciones: porcionesSchema,
   categoria_id: Joi.number().integer().positive(),
   ingredientes: jsonArrayOf(ingredientSchema, { max: MAX_INGREDIENTES }),
   pasos: jsonArrayOf(pasoSchema, { max: MAX_PASOS }),
