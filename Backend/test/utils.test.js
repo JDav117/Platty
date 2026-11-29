@@ -201,3 +201,27 @@ test('enlace corto de TikTok: sigue las redirecciones solo dentro de tiktok.com'
   const malo = { video_url: 'https://vm.tiktok.com/ZMx/', tiktok_corto: true };
   assert.match(await prepararVideo(malo, { fetchImpl: redirige({}) }), /No pudimos abrir ese enlace de TikTok/);
 });
+
+test('correo: con BREVO_API_KEY sale por la API HTTPS de Brevo, no por SMTP', async () => {
+  const antes = { key: process.env.BREVO_API_KEY, from: process.env.EMAIL_FROM };
+  process.env.BREVO_API_KEY = 'xkeysib-prueba';
+  process.env.EMAIL_FROM = 'platty@example.com';
+  const { sendEmail } = require('../src/utils/emailService');
+  try {
+    let pedido;
+    const ok = async (url, init) => { pedido = { url, init }; return { ok: true, json: async () => ({ messageId: 'm1' }) }; };
+    assert.deepEqual(await sendEmail({ to: 'ana@example.com', subject: 'Hola', html: '<p>Hola</p>', text: 'Hola' }, { fetchImpl: ok }), { messageId: 'm1' });
+    assert.equal(pedido.url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(pedido.init.headers['api-key'], 'xkeysib-prueba');
+    assert.deepEqual(JSON.parse(pedido.init.body), {
+      sender: { name: 'Platty', email: 'platty@example.com' },
+      to: [{ email: 'ana@example.com' }],
+      subject: 'Hola', htmlContent: '<p>Hola</p>', textContent: 'Hola',
+    });
+    const falla = async () => ({ ok: false, status: 401, json: async () => ({ message: 'Key not found' }) });
+    await assert.rejects(sendEmail({ to: 'ana@example.com', subject: 'x', html: 'x', text: 'x' }, { fetchImpl: falla }), /Brevo respondió 401: Key not found/);
+  } finally {
+    if (antes.key === undefined) delete process.env.BREVO_API_KEY; else process.env.BREVO_API_KEY = antes.key;
+    if (antes.from === undefined) delete process.env.EMAIL_FROM; else process.env.EMAIL_FROM = antes.from;
+  }
+});

@@ -44,15 +44,9 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_SECURE
-        value: "false"
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
+      # Render gratis bloquea los puertos SMTP: el correo sale por la API de
+      # Brevo. EMAIL_FROM es el remitente verificado en Brevo.
+      - key: BREVO_API_KEY
         sync: false
       - key: EMAIL_FROM
         sync: false

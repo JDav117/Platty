@@ -11,6 +11,36 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+// El plan gratis de Render bloquea los puertos SMTP (25, 465 y 587). Con
+// BREVO_API_KEY el correo sale por la API HTTPS de Brevo, que no se bloquea;
+// sin ella se usa SMTP (Gmail en desarrollo).
+const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+
+const enviarPorBrevo = async ({ to, subject, html, text }, { fetchImpl = fetch, timeoutMs = 15000 } = {}) => {
+  const res = await fetchImpl(BREVO_URL, {
+    method: 'POST',
+    headers: {
+      'api-key': process.env.BREVO_API_KEY,
+      'content-type': 'application/json',
+      accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender: { name: 'Platty', email: process.env.EMAIL_FROM },
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: text,
+    }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) {
+    let detalle = '';
+    try { detalle = (await res.json()).message || ''; } catch { /* sin cuerpo */ }
+    throw new Error(`Brevo respondió ${res.status}${detalle ? `: ${detalle}` : ''}`);
+  }
+  return res.json().catch(() => ({}));
+};
+
 // Colores de la identidad: petróleo para la marca, mango para la acción con
 // texto azul noche (el blanco sobre mango no llega al contraste mínimo).
 const C = { brand: '#0F766E', accent: '#FBBF24', ink: '#172033', muted: '#3D4A63', paper: '#FFFBF5', line: '#EFE4D2' };
@@ -28,13 +58,17 @@ const layout = (titulo, cuerpo) => `
   </body>
 </html>`;
 
-const sendEmail = async ({ to, subject, html, text }) => transporter.sendMail({
-  from: `"Platty" <${process.env.EMAIL_FROM}>`,
-  to,
-  subject,
-  html,
-  text,
-});
+const sendEmail = async (mensaje, opciones) => {
+  if (process.env.BREVO_API_KEY) return enviarPorBrevo(mensaje, opciones);
+  const { to, subject, html, text } = mensaje;
+  return transporter.sendMail({
+    from: `"Platty" <${process.env.EMAIL_FROM}>`,
+    to,
+    subject,
+    html,
+    text,
+  });
+};
 
 const sendPasswordResetEmail = async (email, resetToken) => {
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
