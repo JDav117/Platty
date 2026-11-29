@@ -53,13 +53,7 @@ export default function PublicProfilePage() {
       </div>
       <section aria-labelledby="recetas-de" className="mt-12">
         <h2 id="recetas-de" className="mb-6 text-2xl">Recetas de {perfil.nombre1}</h2>
-        {authUser ? (
-          <ProfileRecipes userId={perfil.id} nombre={perfil.nombre1} />
-        ) : (
-          <p className="well p-6 text-muted">
-            <Link to="/login" className="link">Inicia sesión</Link> o <Link to="/register" className="link">crea una cuenta</Link> para ver sus recetas.
-          </p>
-        )}
+        <ProfileRecipes userId={perfil.id} nombre={perfil.nombre1} />
       </section>
     </div>
   );

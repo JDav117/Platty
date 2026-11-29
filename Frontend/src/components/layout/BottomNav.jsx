@@ -20,6 +20,7 @@ export default function BottomNav() {
     ]
     : [
       { to: '/', icon: HiOutlineHome, active: HiHome, label: 'Inicio', end: true },
+      { to: '/explorar', icon: HiOutlineSearch, active: HiSearch, label: 'Explorar' },
       { to: '/login', icon: HiOutlineUser, active: HiUser, label: 'Entrar' },
     ];
 

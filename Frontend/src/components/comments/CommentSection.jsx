@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { HiOutlineChatAlt2 } from 'react-icons/hi';
 import { toast } from 'sonner';
 import { useAuthStore } from '../../store/authStore';
@@ -14,6 +14,7 @@ import { formatNumber } from '../../utils/formatters';
 
 export default function CommentSection({ recetaId, recipeOwnerId }) {
   const user = useAuthStore((s) => s.user);
+  const location = useLocation();
   const [comentarios, setComentarios] = useState([]);
   const [total, setTotal] = useState(0);
   const [totalTodos, setTotalTodos] = useState(0);
@@ -93,7 +94,7 @@ export default function CommentSection({ recetaId, recipeOwnerId }) {
             </div>
           </div>
         ) : (
-          <p className="well p-4 text-muted"><Link to="/login" className="link">Inicia sesión</Link> para comentar.</p>
+          <p className="well p-4 text-muted"><Link to="/login" state={{ from: location }} className="link font-bold">Inicia sesión</Link> para comentar.</p>
         )}
 
         <div className="mt-8">

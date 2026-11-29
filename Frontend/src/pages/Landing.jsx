@@ -207,7 +207,8 @@ export default function Landing() {
     return () => io.disconnect();
   }, []);
 
-  const destino = (path) => (user ? path : '/register');
+  // Las recetas y Explorar son públicos; solo publicar pide cuenta.
+  const destino = (path) => (user || !path.startsWith('/crear-receta') ? path : '/register');
   const conFoto = recientes.filter((r) => recipeImage(r));
 
   return (

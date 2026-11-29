@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  HiCheck, HiClock, HiMinus, HiOutlineFire, HiPlus, HiOutlinePencil, HiOutlineShoppingCart, HiOutlinePlay, HiOutlineShare, HiOutlineTrash, HiStar,
+  HiCheck, HiClock, HiMinus, HiOutlineFire, HiOutlineHeart, HiPlus, HiOutlinePencil, HiOutlineShoppingCart, HiOutlinePlay, HiOutlineShare, HiOutlineTrash, HiStar,
 } from 'react-icons/hi';
 import RecipeGallery from '../ui/RecipeGallery';
 import Avatar from '../ui/Avatar';
@@ -10,13 +10,13 @@ import FavoriteButton from '../ui/FavoriteButton';
 import StarRating, { StarDisplay } from '../ui/StarRating';
 import { DIFICULTADES } from '../../utils/constants';
 import { formatDateRelative, formatIngrediente, formatMinutes, formatNumber, formatRating } from '../../utils/formatters';
-import { youtubeEmbed } from '../../utils/media';
+import { shareUrl, youtubeEmbed } from '../../utils/media';
 import { categoryStyle } from '../../utils/categories';
 
 function ShareButton({ recipe }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    const url = window.location.href;
+    const url = shareUrl(recipe.slug);
     // En el teléfono abre la hoja de compartir del sistema; en escritorio
     // copia el enlace y la etiqueta del botón confirma (sin toast).
     if (navigator.share) {
@@ -65,6 +65,7 @@ function Porciones({ value, base, onChange }) {
 }
 
 function Ingredientes({ ingredientes, porciones, porcionesBase, onPorciones, enLista, onAgregarLista, agregandoLista }) {
+  const location = useLocation();
   const [hechos, setHechos] = useState(() => new Set());
   const toggle = (id) => setHechos((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
@@ -98,6 +99,11 @@ function Ingredientes({ ingredientes, porciones, porcionesBase, onPorciones, enL
           );
         })}
       </ul>
+      {!onAgregarLista && ingredientes.length > 0 && (
+        <p className="mt-4 border-t border-line pt-4 text-sm text-muted">
+          <Link to="/login" state={{ from: location }} className="link font-bold">Inicia sesión</Link> para llevar estos ingredientes a tu lista de compras.
+        </p>
+      )}
       {onAgregarLista && ingredientes.length > 0 && (
         <div className="mt-4 border-t border-line pt-4">
           {enLista === porciones ? (
@@ -184,6 +190,7 @@ export default function RecipeDetail({
   recipe, resumen, onRate, rating, rateBusy, onFavorite, isFavorito, favCount, isOwner, canInteract, onEdit, onDelete, onCook,
   porciones, porcionesBase, onPorciones, enLista, onAgregarLista, agregandoLista,
 }) {
+  const location = useLocation();
   if (!recipe) return null;
   const dificultad = DIFICULTADES.find((d) => d.value === recipe.dificultad);
   const autor = (recipe.creador_nombre || '').split(' ');
@@ -228,6 +235,11 @@ export default function RecipeDetail({
 
           <div className="mt-6 flex flex-wrap gap-2">
             {canInteract && <FavoriteButton active={isFavorito} count={favCount} onToggle={onFavorite} />}
+            {!canInteract && (
+              <Button as={Link} to="/login" state={{ from: location }} variant="secondary">
+                <HiOutlineHeart className="h-5 w-5" aria-hidden="true" />Guardar
+              </Button>
+            )}
             <ShareButton recipe={recipe} />
             {isOwner && (
               <>
@@ -275,6 +287,11 @@ export default function RecipeDetail({
                   {rating ? `Le diste ${rating} ${rating === 1 ? 'estrella' : 'estrellas'}. Puedes cambiarla cuando quieras.` : 'Elige de una a cinco estrellas.'}
                 </p>
               </div>
+            )}
+            {!canInteract && (
+              <p className="mt-3 text-muted">
+                <Link to="/login" state={{ from: location }} className="link font-bold">Inicia sesión</Link> para calificarla.
+              </p>
             )}
             {isOwner && totalRatings === 0 && <p className="mt-2 text-muted">Aún nadie la califica. Compártela para recibir los primeros votos.</p>}
             <Distribucion resumen={resumen} />

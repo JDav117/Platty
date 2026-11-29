@@ -10,7 +10,13 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       port: 5173,
-      proxy: { '/api': { target, changeOrigin: false } },
+      // /r/<slug> es el enlace para compartir con vista previa (lo sirve el
+      // backend). Va como expresión exacta: una clave '/r' es un prefijo y
+      // también se llevaría /recipes/... al backend.
+      proxy: {
+        '/api': { target, changeOrigin: false },
+        '^/r/[^/]+$': { target, changeOrigin: false },
+      },
     },
     build: {
       rollupOptions: {
