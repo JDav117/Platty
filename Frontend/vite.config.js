@@ -18,6 +18,13 @@ export default defineConfig(({ mode }) => {
         '^/r/[^/]+$': { target, changeOrigin: false },
       },
     },
+    // Pruebas (npm test): componentes en un DOM simulado, sin estilos.
+    test: {
+      environment: 'jsdom',
+      setupFiles: './src/test/setup.js',
+      css: false,
+      include: ['src/**/*.test.{js,jsx}'],
+    },
     build: {
       rollupOptions: {
         output: {

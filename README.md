@@ -15,9 +15,10 @@
 
   <!-- Badges -->
   <p align="center">
+    <a href="https://github.com/JDav117/Platty/actions/workflows/ci.yml"><img src="https://github.com/JDav117/Platty/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/React-19.0-61DAFB?logo=react&logoColor=white&style=for-the-badge" alt="React 19">
     <img src="https://img.shields.io/badge/Vite-6.4-646CFF?logo=vite&logoColor=white&style=for-the-badge" alt="Vite 6">
-    <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white&style=for-the-badge" alt="Tailwind CSS 4">
+    <img src="https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?logo=tailwindcss&logoColor=white&style=for-the-badge" alt="Tailwind CSS 3.4">
     <img src="https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white&style=for-the-badge" alt="Node.js 22">
     <img src="https://img.shields.io/badge/Express-4.21-000000?logo=express&logoColor=white&style=for-the-badge" alt="Express 4.21">
     <img src="https://img.shields.io/badge/Supabase-Cloud-3FCF8E?logo=supabase&logoColor=white&style=for-the-badge" alt="Supabase Cloud">
@@ -203,11 +204,16 @@ Copia el archivo de variables de entorno y completa los valores:
 cp .env.example .env
 ```
 
-Pruebas del backend (no tocan la base):
+### Pruebas
+
+Ninguna toca la base de datos ni servicios externos, así que corren sin `.env`:
 
 ```bash
-cd Backend && npm test
+cd Backend && npm test     # API: validación, seguridad, rutas protegidas, vista previa al compartir
+cd Frontend && npm test    # porciones, lista de compras, tarjetas, detalle de receta (Vitest + Testing Library)
 ```
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) corre las dos y el build del frontend en cada push y en cada PR hacia `main`.
 
 <hr>
 
@@ -261,6 +267,11 @@ Platty usa **Supabase Cloud** como base de datos PostgreSQL. Las migraciones se 
 3. **`202606160001_otp_verification.sql`** — Columnas OTP: `email_verified`, `otp_code`, `otp_expires`
 4. **`202609110001_fix_recetas_stats_view.sql`** — Columnas faltantes en la vista `recetas_stats`
 5. **`202611270001_security_hardening.sql`** — Activa RLS en todas las tablas, `security_invoker` en la vista, restringe las funciones al `service_role`, agrega `get_top_creators` e índices
+6. **`202611280001_porciones.sql`** — Columna `porciones` (1 a 50, 4 por defecto) y la vista `recetas_stats` con ella
+7. **`202611280002_lista_compras.sql`** — Tabla `lista_compras` (lista de compras de cada usuario)
+8. **`202611290001_seguidores_notificaciones.sql`** — Tablas `seguidores` y `notificaciones`
+
+Todas son idempotentes: se pueden ejecutar más de una vez, en orden.
 
 > **Aplica la migración 5 en tu proyecto de Supabase** (SQL Editor o `supabase db push`). Sin RLS, cualquiera con la anon key podía leer la tabla `usuarios` completa por la API REST de Supabase. El backend usa la service key y no se ve afectado. Si la migración aún no está aplicada, el dashboard cae a un conteo alternativo y sigue funcionando.
 >
