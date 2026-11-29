@@ -2,7 +2,9 @@ import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
 import { API_URL } from '../utils/constants';
 
-const api = axios.create({ baseURL: API_URL, timeout: 30000 });
+// 60 s: en el plan gratis de Render el backend se duerme tras 15 minutos
+// sin visitas y la primera petición tarda en despertarlo.
+const api = axios.create({ baseURL: API_URL, timeout: 60000 });
 
 api.interceptors.request.use((config) => {
   const t = useAuthStore.getState().token;

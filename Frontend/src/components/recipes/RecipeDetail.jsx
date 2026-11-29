@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   HiCheck, HiClock, HiMinus, HiOutlineFire, HiOutlineHeart, HiPlus, HiOutlinePencil, HiOutlineShoppingCart, HiOutlinePlay, HiOutlineShare, HiOutlineTrash, HiStar,
 } from 'react-icons/hi';
+import { TbBrandTiktok } from 'react-icons/tb';
 import RecipeGallery from '../ui/RecipeGallery';
 import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
@@ -10,7 +11,7 @@ import FavoriteButton from '../ui/FavoriteButton';
 import StarRating, { StarDisplay } from '../ui/StarRating';
 import { DIFICULTADES } from '../../utils/constants';
 import { formatDateRelative, formatIngrediente, formatMinutes, formatNumber, formatRating } from '../../utils/formatters';
-import { shareUrl, youtubeEmbed } from '../../utils/media';
+import { shareUrl, tiktokEmbed, youtubeEmbed } from '../../utils/media';
 import { categoryStyle } from '../../utils/categories';
 
 function ShareButton({ recipe }) {
@@ -194,7 +195,9 @@ export default function RecipeDetail({
   if (!recipe) return null;
   const dificultad = DIFICULTADES.find((d) => d.value === recipe.dificultad);
   const autor = (recipe.creador_nombre || '').split(' ');
-  const embed = recipe.video_tipo === 'youtube' ? youtubeEmbed(recipe.video_url) : null;
+  // El reproductor se arma desde el id del video, nunca con la URL tal cual.
+  const esTiktok = recipe.video_tipo === 'tiktok';
+  const embed = esTiktok ? tiktokEmbed(recipe.video_url) : recipe.video_tipo === 'youtube' ? youtubeEmbed(recipe.video_url) : null;
   const avg = resumen?.avg_rating ?? recipe.avg_rating;
   const totalRatings = resumen?.total_ratings ?? recipe.total_ratings;
 
@@ -301,27 +304,34 @@ export default function RecipeDetail({
         <div className="space-y-12">
           <Pasos pasos={recipe.pasos || []} onCook={onCook} />
 
-          {recipe.video_url && (
+          {embed && (
             <section aria-labelledby="video">
               <h2 id="video" className="text-2xl">Video</h2>
-              <div className="mt-4 aspect-video overflow-hidden rounded-card bg-ink-900">
-                {embed ? (
-                  <iframe
-                    src={embed}
-                    title={`Video de ${recipe.titulo}`}
-                    className="h-full w-full"
-                    loading="lazy"
-                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
-                    allowFullScreen
-                  />
-                ) : recipe.video_tipo === 'cloudinary' ? (
-                  <video src={recipe.video_url} controls preload="metadata" className="h-full w-full" poster={recipe.imagenes?.[0]?.url}>
-                    <track kind="captions" />
-                  </video>
-                ) : null}
+              {/* TikTok se graba en vertical: se muestra así, centrado y con
+                  un ancho que cabe en el celular. YouTube va en 16:9. */}
+              <div className={`mt-4 overflow-hidden rounded-card bg-ink-900 ${esTiktok ? 'mx-auto aspect-[9/16] w-full max-w-[22rem]' : 'aspect-video'}`}>
+                <iframe
+                  src={embed}
+                  title={`Video de ${recipe.titulo} en ${esTiktok ? 'TikTok' : 'YouTube'}`}
+                  className="h-full w-full"
+                  loading="lazy"
+                  allow="accelerometer; autoplay; encrypted-media; fullscreen; gyroscope; picture-in-picture"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+                  allowFullScreen
+                />
               </div>
+              {/* Edge, con su prevención de seguimiento, a veces bloquea el
+                  reproductor de TikTok dentro de otras páginas y ningún sitio
+                  puede evitarlo: siempre queda el camino de abrirlo allá. */}
+              {esTiktok && (
+                <div className="mx-auto mt-3 flex max-w-[22rem] flex-col items-center gap-2 text-center">
+                  <Button as="a" href={recipe.video_url} target="_blank" rel="noopener noreferrer" variant="secondary" size="sm">
+                    <TbBrandTiktok className="h-5 w-5" aria-hidden="true" />Ver en TikTok
+                  </Button>
+                  <p className="text-sm text-muted">¿No carga el video? Algunos navegadores, como Edge, lo bloquean dentro de otras páginas: ábrelo en TikTok.</p>
+                </div>
+              )}
             </section>
           )}
         </div>

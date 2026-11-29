@@ -46,3 +46,26 @@ describe('categoryStyle', () => {
     expect(categoryStyle(null).tint).toBe('tint-cream');
   });
 });
+
+describe('videos de TikTok', () => {
+  it('saca el id de los enlaces de TikTok', async () => {
+    const { tiktokId } = await import('./media');
+    expect(tiktokId('https://www.tiktok.com/@cocina.ana/video/7234567890123456789?is_from_webapp=1')).toBe('7234567890123456789');
+    expect(tiktokId('https://m.tiktok.com/v/7234567890123456789.html')).toBe('7234567890123456789');
+    expect(tiktokId('https://evil.com/tiktok.com/@a/video/7234567890123456789')).toBeNull();
+    expect(tiktokId('https://tiktok.com.evil.com/@a/video/7234567890123456789')).toBeNull();
+  });
+  it('arma el reproductor oficial de TikTok', async () => {
+    const { tiktokEmbed } = await import('./media');
+    expect(tiktokEmbed('https://www.tiktok.com/@a/video/7234567890123456789')).toMatch(/^https:\/\/www\.tiktok\.com\/player\/v1\/7234567890123456789\?/);
+    expect(tiktokEmbed('https://youtu.be/dQw4w9WgXcQ')).toBeNull();
+  });
+  it('reconoce la plataforma sin que el usuario la elija', async () => {
+    const { plataformaVideo } = await import('./media');
+    expect(plataformaVideo('https://youtu.be/dQw4w9WgXcQ')).toBe('youtube');
+    expect(plataformaVideo(' https://www.tiktok.com/@a/video/7234567890123456789 ')).toBe('tiktok');
+    expect(plataformaVideo('https://vm.tiktok.com/ZMabc123/')).toBe('tiktok');
+    expect(plataformaVideo('https://res.cloudinary.com/demo/video/upload/a.mp4')).toBeNull();
+    expect(plataformaVideo('')).toBeNull();
+  });
+});

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useNavigate } from 'react-router-dom';
 import { HiArrowDown, HiArrowUp, HiOutlinePhotograph, HiPlus, HiX } from 'react-icons/hi';
+import { TbBrandTiktok, TbBrandYoutube } from 'react-icons/tb';
 import { toast } from 'sonner';
 import { categoriesAPI, recipesAPI } from '../../api';
 import { errorMessage } from '../../api/axios';
@@ -8,7 +9,7 @@ import Button from '../ui/Button';
 import ConfirmModal from '../ui/ConfirmModal';
 import { Field, Select } from '../ui/Field';
 import { DIFICULTADES, MAX_IMAGEN_MB, MAX_IMAGENES, UNIDADES_MEDIDA } from '../../utils/constants';
-import { youtubeId } from '../../utils/media';
+import { plataformaVideo } from '../../utils/media';
 
 const ingVacio = () => ({ key: crypto.randomUUID(), nombre: '', cantidad: '', unidad: 'g' });
 const pasoVacio = () => ({ key: crypto.randomUUID(), descripcion: '' });
@@ -39,9 +40,8 @@ const validar = (form, fotos) => {
   if (ings.length === 0) e.ingredientes = 'Agrega al menos un ingrediente.';
   else if (ings.some((i) => !SIN_CANTIDAD.includes(i.unidad) && !(Number(i.cantidad) > 0))) e.ingredientes = 'Cada ingrediente necesita una cantidad mayor que cero.';
   if (form.pasos.filter((p) => p.descripcion.trim()).length === 0) e.pasos = 'Agrega al menos un paso.';
-  if (form.video_url) {
-    if (form.video_tipo !== 'cloudinary' && !youtubeId(form.video_url)) e.video_url = 'Pega un enlace de YouTube (youtube.com o youtu.be).';
-    if (form.video_tipo === 'cloudinary' && !/^https:\/\/res\.cloudinary\.com\//.test(form.video_url)) e.video_url = 'El enlace debe ser de res.cloudinary.com.';
+  if (form.video_url.trim() && !plataformaVideo(form.video_url)) {
+    e.video_url = 'Pega el enlace de un video de YouTube o de TikTok.';
   }
   if (fotos.length > MAX_IMAGENES) e.fotos = `Máximo ${MAX_IMAGENES} fotos.`;
   return e;
@@ -61,7 +61,6 @@ export default function RecipeForm({ initialData }) {
     porciones: initialData?.porciones || 4,
     categoria_id: initialData?.categoria_id ? String(initialData.categoria_id) : '',
     video_url: initialData?.video_url || '',
-    video_tipo: initialData?.video_tipo || 'youtube',
     ingredientes: initialData?.ingredientes?.length
       ? initialData.ingredientes.map((i) => ({ key: crypto.randomUUID(), nombre: i.nombre, cantidad: String(i.cantidad), unidad: i.unidad }))
       : [ingVacio(), ingVacio()],
@@ -153,7 +152,7 @@ export default function RecipeForm({ initialData }) {
         .map((p, idx) => ({ descripcion: p.descripcion.trim(), orden: idx + 1 }))));
       // Se envían siempre, vacíos incluidos: así se puede quitar un video ya guardado.
       fd.append('video_url', form.video_url.trim());
-      fd.append('video_tipo', form.video_url.trim() ? form.video_tipo : '');
+      fd.append('video_tipo', plataformaVideo(form.video_url) || '');
       if (isEditing) fd.append('imagenes_conservar', JSON.stringify(fotos.filter((f) => f.id).map((f) => f.id)));
       fotos.filter((f) => f.file).forEach((f) => fd.append('imagenes', f.file));
 
@@ -173,6 +172,7 @@ export default function RecipeForm({ initialData }) {
   };
 
   const tieneNuevas = useMemo(() => fotos.some((f) => f.file), [fotos]);
+  const plataforma = plataformaVideo(form.video_url);
 
   return (
     <form onSubmit={submit} noValidate className="space-y-10">
@@ -319,15 +319,26 @@ export default function RecipeForm({ initialData }) {
         </Button>
       </Section>
 
-      <Section title="Video" hint="Opcional. Un enlace de YouTube o un video tuyo en Cloudinary.">
-        <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-          <Select value={form.video_tipo} onChange={(e) => set('video_tipo', e.target.value)} aria-label="Origen del video">
-            <option value="youtube">YouTube</option>
-            <option value="cloudinary">Cloudinary</option>
-          </Select>
-          <Field error={errors.video_url}>
-            <input type="url" inputMode="url" value={form.video_url} onChange={(e) => set('video_url', e.target.value)} className="field" placeholder={form.video_tipo === 'youtube' ? 'https://youtu.be/…' : 'https://res.cloudinary.com/…'} aria-label="Enlace del video" />
+      <Section title="Video" hint="Opcional. Pega el enlace de tu video en YouTube o TikTok: se verá dentro de la receta sin subir el archivo.">
+        <div className="space-y-2">
+          <Field label="Enlace del video" error={errors.video_url}>
+            <input
+              type="url"
+              inputMode="url"
+              value={form.video_url}
+              onChange={(e) => set('video_url', e.target.value)}
+              className="field"
+              placeholder="https://www.tiktok.com/@tu_usuario/video/… o https://youtu.be/…"
+              autoComplete="off"
+            />
           </Field>
+          {/* Confirma la plataforma mientras se escribe: no hay que elegirla. */}
+          <p className="min-h-6 text-sm" aria-live="polite">
+            {plataforma === 'tiktok' && <span className="inline-flex items-center gap-1.5 font-bold text-success"><TbBrandTiktok className="h-5 w-5" aria-hidden="true" />Video de TikTok</span>}
+            {plataforma === 'youtube' && <span className="inline-flex items-center gap-1.5 font-bold text-success"><TbBrandYoutube className="h-5 w-5" aria-hidden="true" />Video de YouTube</span>}
+            {!plataforma && !form.video_url.trim() && <span className="text-muted">En TikTok o YouTube, toca Compartir y luego Copiar enlace.</span>}
+            {!plataforma && form.video_url.trim() && !errors.video_url && <span className="text-muted">Ese enlace no es de YouTube ni de TikTok.</span>}
+          </p>
         </div>
       </Section>
 

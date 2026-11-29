@@ -67,13 +67,39 @@ const extractYoutubeId = (raw) => {
   }
 };
 
-const isCloudinaryVideo = (raw) => {
+// TikTok: el id del video son 15 a 21 dígitos. Formatos que se aceptan:
+// tiktok.com/@usuario/video/ID, m.tiktok.com/v/ID.html, /embed/v2/ID y
+// /player/v1/ID. Los enlaces cortos que da el botón Compartir
+// (vm.tiktok.com/…, vt.tiktok.com/…, tiktok.com/t/…) no traen el id: el
+// backend los abre para ver a dónde redirigen (utils/video.js).
+const esHostTiktok = (host) => host === 'tiktok.com' || host.endsWith('.tiktok.com');
+
+const extractTiktokId = (raw) => {
   try {
     const url = new URL(raw);
-    return url.protocol === 'https:' && url.hostname === 'res.cloudinary.com';
+    if (!esHostTiktok(url.hostname)) return null;
+    const m = url.pathname.match(/\/(?:video|v|embed\/v2|player\/v1)\/(\d{15,21})(?:\.html)?\/?$/);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+};
+
+const isTiktokShortLink = (raw) => {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return false;
+    if (url.hostname === 'vm.tiktok.com' || url.hostname === 'vt.tiktok.com') return /^\/[A-Za-z0-9]+\/?$/.test(url.pathname);
+    return esHostTiktok(url.hostname) && /^\/t\/[A-Za-z0-9]+\/?$/.test(url.pathname);
   } catch {
     return false;
   }
+};
+
+// Forma canónica que se guarda: con el usuario si el enlace lo trae.
+const tiktokCanonico = (raw, id) => {
+  const user = String(raw).match(/tiktok\.com\/@([A-Za-z0-9._-]{1,40})\//);
+  return user ? `https://www.tiktok.com/@${user[1]}/video/${id}` : `https://m.tiktok.com/v/${id}.html`;
 };
 
 const videoFields = {
@@ -81,21 +107,22 @@ const videoFields = {
     'string.uri': 'La URL del video debe empezar por https://',
     'string.uriCustomScheme': 'La URL del video debe empezar por https://',
   }),
-  video_tipo: Joi.string().valid('cloudinary', 'youtube').allow('', null),
+  // El tipo lo decide el enlace (checkVideo); se acepta por compatibilidad.
+  video_tipo: Joi.string().valid('youtube', 'tiktok').allow('', null),
 };
 
 const checkVideo = (value, helpers) => {
   const url = value.video_url;
   if (!url) return value;
-  const tipo = value.video_tipo || 'youtube';
-  if (tipo === 'youtube') {
-    const id = extractYoutubeId(url);
-    if (!id) return helpers.message('El enlace no es un video de YouTube válido');
-    // Se guarda la forma canónica: el frontend arma el embed a partir del id.
-    return { ...value, video_url: `https://www.youtube.com/watch?v=${id}`, video_tipo: 'youtube' };
-  }
-  if (!isCloudinaryVideo(url)) return helpers.message('El video debe estar alojado en Cloudinary (res.cloudinary.com)');
-  return value;
+  // La plataforma se reconoce por el propio enlace. Se guarda la forma
+  // canónica: el frontend arma el reproductor a partir del id.
+  const yt = extractYoutubeId(url);
+  if (yt) return { ...value, video_url: `https://www.youtube.com/watch?v=${yt}`, video_tipo: 'youtube' };
+  const tt = extractTiktokId(url);
+  if (tt) return { ...value, video_url: tiktokCanonico(url, tt), video_tipo: 'tiktok' };
+  // Enlace corto de TikTok: la ruta lo resuelve antes de guardar.
+  if (isTiktokShortLink(url)) return { ...value, video_tipo: 'tiktok', tiktok_corto: true };
+  return helpers.message('Pega el enlace de un video de YouTube o de TikTok');
 };
 
 // Para cuántas personas rinde la receta.
@@ -168,5 +195,8 @@ module.exports = {
   listRecipesSchema,
   categorySchema,
   extractYoutubeId,
+  extractTiktokId,
+  isTiktokShortLink,
+  tiktokCanonico,
   UNIDADES_MEDIDA,
 };

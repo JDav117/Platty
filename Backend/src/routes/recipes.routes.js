@@ -11,6 +11,7 @@ const {
 } = require('../middlewares/upload');
 const { makeUniqueSlug } = require('../utils/generateSlug');
 const { getClient } = require('../config/db');
+const { prepararVideo } = require('../utils/video');
 const { serverError, parseId, buildPagination, cleanSearch, registerAudit } = require('../utils/helpers');
 
 const TRANSFORMACION = { width: 1600, crop: 'limit', quality: 'auto', fetch_format: 'auto' };
@@ -110,6 +111,9 @@ router.get('/:identificador', optionalAuth, async (req, res) => {
 router.post('/', authMiddleware, writeLimiter, withUpload(uploadImages), async (req, res) => {
   const { error: valError, value: datos } = createRecipeSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
   if (valError) return validationError(res, valError);
+  // Un enlace corto de TikTok se abre para guardar el enlace real del video.
+  const errorVideo = await prepararVideo(datos);
+  if (errorVideo) return res.status(400).json({ success: false, message: errorVideo });
 
   const files = req.files || [];
   let subidas = [];
@@ -176,6 +180,8 @@ router.put('/:id', authMiddleware, writeLimiter, withUpload(uploadImages), async
 
     const { error: valError, value: datos } = updateRecipeSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
     if (valError) return validationError(res, valError);
+    const errorVideo = await prepararVideo(datos);
+    if (errorVideo) return res.status(400).json({ success: false, message: errorVideo });
 
     const files = req.files || [];
     const existentes = await RecipesModel.getImagenes(id);
