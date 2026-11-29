@@ -16,6 +16,24 @@ const { generateTokens, generateOtp, OTP_TTL_MS, BCRYPT_ROUNDS } = require('../u
 const { sendOtpEmail } = require('../utils/emailService');
 const { serverError, parseId } = require('../utils/helpers');
 const { getClient } = require('../config/db');
+const { notificar, retirar } = require('../services/notifications.service');
+
+const { optionalAuth } = authMiddleware;
+
+// Seguidores y seguidos de un usuario, y si quien mira ya lo sigue.
+const datosDeSeguimiento = async (id, viewerId) => {
+  const supabase = getClient();
+  const contar = (col) => supabase.from('seguidores').select('*', { count: 'exact', head: true }).eq(col, id);
+  const [seguidores, siguiendo, mio] = await Promise.all([
+    contar('seguido_id'),
+    contar('seguidor_id'),
+    viewerId && viewerId !== id
+      ? supabase.from('seguidores').select('seguido_id').eq('seguidor_id', viewerId).eq('seguido_id', id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  for (const r of [seguidores, siguiendo, mio]) if (r.error) throw r.error;
+  return { seguidores: seguidores.count || 0, siguiendo: siguiendo.count || 0, lo_sigo: Boolean(mio.data) };
+};
 
 const tienePassword = (user) => Boolean(user?.contraseña && user.contraseña.startsWith('$2'));
 
@@ -185,16 +203,50 @@ router.delete('/account', authMiddleware, authLimiter, validate(deleteAccountSch
 
 // Perfil público: lo que cualquiera ve al abrir el perfil de un cocinero.
 // Antes /perfil/:id mostraba una pantalla vacía porque no existía esta ruta.
-router.get('/:id/public', async (req, res) => {
+router.get('/:id/public', optionalAuth, async (req, res) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
     const perfil = await AuthModel.findPublicProfile(id);
     if (!perfil) return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
-    const stats = await RecipesModel.getUserStats(id);
-    res.json({ success: true, data: { ...perfil, stats } });
+    const [stats, seguimiento] = await Promise.all([
+      RecipesModel.getUserStats(id),
+      datosDeSeguimiento(id, req.usuario?.id),
+    ]);
+    res.json({ success: true, data: { ...perfil, stats: { ...stats, seguidores: seguimiento.seguidores, siguiendo: seguimiento.siguiendo }, lo_sigo: seguimiento.lo_sigo } });
   } catch (error) {
     serverError(res, 'Error al obtener perfil', error);
+  }
+});
+
+// Seguir o dejar de seguir a un cocinero (alterna).
+router.post('/:id/seguir', authMiddleware, writeLimiter, async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+    if (id === req.usuario.id) return res.status(400).json({ success: false, message: 'No puedes seguirte a ti mismo' });
+    if (!(await AuthModel.findPublicProfile(id))) return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+
+    const supabase = getClient();
+    const { data: borrados, error: delErr } = await supabase
+      .from('seguidores').delete().eq('seguidor_id', req.usuario.id).eq('seguido_id', id).select('seguido_id');
+    if (delErr) throw delErr;
+
+    let siguiendo = false;
+    if (borrados && borrados.length) {
+      await retirar({ usuarioId: id, actorId: req.usuario.id, tipo: 'seguidor' });
+    } else {
+      const { error: insErr } = await supabase
+        .from('seguidores')
+        .upsert({ seguidor_id: req.usuario.id, seguido_id: id }, { onConflict: 'seguidor_id,seguido_id', ignoreDuplicates: true });
+      if (insErr) throw insErr;
+      siguiendo = true;
+      await notificar({ usuarioId: id, actorId: req.usuario.id, tipo: 'seguidor' });
+    }
+    const { seguidores } = await datosDeSeguimiento(id);
+    res.json({ success: true, message: siguiendo ? 'Ahora lo sigues' : 'Dejaste de seguirlo', siguiendo, seguidores });
+  } catch (error) {
+    serverError(res, 'Error al seguir', error);
   }
 });
 

@@ -13,11 +13,12 @@ function Stats({ stats }) {
     { label: stats.recetas === 1 ? 'receta' : 'recetas', value: <CountUp value={stats.recetas} /> },
     { label: 'veces guardadas', value: <CountUp value={stats.favoritos_recibidos} /> },
     { label: stats.calificaciones ? `promedio (${formatNumber(stats.calificaciones)} votos)` : 'sin votos aún', value: stats.calificaciones ? <CountUp value={stats.rating_promedio} format={formatRating} /> : '—' },
+    ...(stats.seguidores !== undefined ? [{ label: stats.seguidores === 1 ? 'seguidor' : 'seguidores', value: <CountUp value={stats.seguidores} /> }] : []),
   ];
   return (
-    <dl className="mt-6 grid grid-cols-3 divide-x divide-ink/15 sm:max-w-lg">
+    <dl className={`mt-6 grid gap-y-4 sm:max-w-2xl sm:divide-x sm:divide-ink/15 ${items.length > 3 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3 divide-x divide-ink/15'}`}>
       {items.map((it, i) => (
-        <div key={it.label} className={i === 0 ? 'pr-4' : 'px-4'}>
+        <div key={it.label} className={i === 0 ? 'pr-4' : items.length > 3 ? 'sm:px-4' : 'px-4'}>
           <dd className="font-display text-3xl font-extrabold tabular">{it.value}</dd>
           <dt className="mt-0.5 text-sm text-muted">{it.label}</dt>
         </div>

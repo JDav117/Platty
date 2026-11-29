@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { HiOutlineEmojiSad, HiOutlineSearch, HiPlus } from 'react-icons/hi';
+import { HiOutlineEmojiSad, HiOutlineSearch, HiOutlineUserGroup, HiPlus } from 'react-icons/hi';
 import { recipesAPI, categoriesAPI } from '../api';
 import { errorMessage } from '../api/axios';
 import { RecipeGrid } from '../components/recipes/RecipeCard';
@@ -32,6 +32,8 @@ export default function Home() {
   const orden = params.get('orden') || 'recientes';
   const dificultad = params.get('dificultad') || '';
   const tiempo = params.get('tiempo') || '';
+  // Todas las recetas o solo las de quienes sigues (con sesión).
+  const siguiendo = params.get('siguiendo') === '1';
   const page = Math.max(1, Number(params.get('page')) || 1);
 
   const user = useAuthStore((s) => s.user);
@@ -62,15 +64,16 @@ export default function Home() {
     if (orden !== 'recientes') p.ordenar = orden;
     if (dificultad) p.dificultad = dificultad;
     if (tiempo) p.tiempo_max = tiempo;
+    if (siguiendo && user) p.siguiendo = true;
 
     recipesAPI.getAll(p, { signal: ctrl.signal })
-      .then(({ data }) => setState({ status: 'ready', recipes: data.data || [], total: data.total || 0, error: null }))
+      .then(({ data }) => setState({ status: 'ready', recipes: data.data || [], total: data.total || 0, error: null, sigueA: data.sigue_a }))
       .catch((err) => {
         if (err.name === 'CanceledError') return;
         setState({ status: 'error', recipes: [], total: 0, error: errorMessage(err, 'No pudimos cargar las recetas.') });
       });
     return () => ctrl.abort();
-  }, [q, cat, orden, dificultad, tiempo, page, retry]);
+  }, [q, cat, orden, dificultad, tiempo, siguiendo, page, retry, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const categoriasOrdenadas = useMemo(
     () => [...categorias].sort((a, b) => (b.total_recetas || 0) - (a.total_recetas || 0) || a.nombre.localeCompare(b.nombre)),
@@ -111,6 +114,22 @@ export default function Home() {
           </Button>}
         </div>
       </header>
+
+      {user && (
+        <div role="group" aria-label="Qué recetas ver" className="mt-6 inline-flex rounded-full bg-paper-2 p-1">
+          {[[false, 'Todas'], [true, 'Siguiendo']].map(([valor, texto]) => (
+            <button
+              key={texto}
+              type="button"
+              aria-pressed={siguiendo === valor}
+              onClick={() => update({ siguiendo: valor ? '1' : '' })}
+              className={`h-10 rounded-full px-5 font-bold transition-colors duration-short ${siguiendo === valor ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg'}`}
+            >
+              {texto}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
         <SearchBar value={q} onSearch={(v) => update({ q: v })} placeholder="Busca por plato, ingrediente o categoría" label="Buscar recetas" busy={state.status === 'loading'} />
@@ -155,7 +174,18 @@ export default function Home() {
           />
         )}
 
-        {state.status === 'ready' && state.recipes.length === 0 && (
+        {state.status === 'ready' && state.recipes.length === 0 && siguiendo && user && !hayFiltros && (
+          <EmptyState
+            icon={HiOutlineUserGroup}
+            title={state.sigueA === 0 ? 'Aún no sigues a nadie' : 'Quienes sigues aún no publican'}
+            message={state.sigueA === 0
+              ? 'Abre el perfil de un cocinero y toca “Seguir”: sus recetas aparecerán aquí.'
+              : 'Cuando publiquen una receta, la verás aquí primero.'}
+            action={<Button variant="secondary" onClick={() => update({ siguiendo: '' })}>Ver todas las recetas</Button>}
+          />
+        )}
+
+        {state.status === 'ready' && state.recipes.length === 0 && !(siguiendo && user && !hayFiltros) && (
           hayFiltros ? (
             <EmptyState
               icon={HiOutlineSearch}

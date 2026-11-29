@@ -22,6 +22,7 @@ const favoritesRoutes = require('./routes/favorites.routes');
 const searchRoutes = require('./routes/search.routes');
 const shoppingRoutes = require('./routes/shopping.routes');
 const shareRoutes = require('./routes/share.routes');
+const notificationsRoutes = require('./routes/notifications.routes');
 const adminDashboardRoutes = require('./routes/admin/dashboard.routes');
 const adminUsersRoutes = require('./routes/admin/users.routes');
 const adminRecipesRoutes = require('./routes/admin/recipes.routes');
@@ -98,6 +99,7 @@ app.use('/api/ratings', ratingsRoutes);
 app.use('/api/favorites', favoritesRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/lista-compras', shoppingRoutes);
+app.use('/api/notificaciones', notificationsRoutes);
 // Enlace para compartir con vista previa (HTML con Open Graph, fuera de /api).
 app.use('/r', shareRoutes);
 app.use('/api/admin/dashboard', adminDashboardRoutes);

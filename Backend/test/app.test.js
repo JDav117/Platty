@@ -101,3 +101,14 @@ test('la vista previa al compartir es HTML con Open Graph y su propia CSP', asyn
   assert.match(html, /<meta property="og:image" content="http/);
   assert.doesNotMatch(html, /<script/i);
 });
+
+test('notificaciones y seguir exigen sesión; "Siguiendo" sin sesión es 401', async () => {
+  const casos = [
+    ['GET', '/api/notificaciones'], ['GET', '/api/notificaciones/no-leidas'], ['PATCH', '/api/notificaciones/leidas'],
+    ['POST', '/api/users/2/seguir'], ['GET', '/api/recipes?siguiendo=true'],
+  ];
+  for (const [method, path] of casos) {
+    const res = await fetch(`${base}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : '{}' });
+    assert.equal(res.status, 401, `${method} ${path}`);
+  }
+});

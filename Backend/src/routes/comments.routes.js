@@ -7,6 +7,7 @@ const validate = require('../middlewares/validate');
 const { writeLimiter } = require('../middlewares/rateLimiter');
 const { commentSchema, commentUpdateSchema } = require('../validations/user.schema');
 const { serverError, parseId, buildPagination } = require('../utils/helpers');
+const { notificar } = require('../services/notifications.service');
 
 router.get('/recipe/:recetaId', async (req, res) => {
   try {
@@ -24,12 +25,14 @@ router.post('/', authMiddleware, writeLimiter, validate(commentSchema), async (r
   try {
     const { receta_id, contenido, parent_id } = req.body;
 
-    if (!(await RecipesModel.exists(receta_id))) {
+    const receta = await RecipesModel.getOwnerId(receta_id);
+    if (!receta) {
       return res.status(404).json({ success: false, message: 'Receta no encontrada' });
     }
 
+    let parentComment = null;
     if (parent_id) {
-      const parentComment = await CommentsModel.findById(parent_id);
+      parentComment = await CommentsModel.findById(parent_id);
       // Antes una respuesta podía colgarse de un comentario de otra receta.
       if (!parentComment || parentComment.receta_id !== receta_id) {
         return res.status(404).json({ success: false, message: 'Comentario padre no encontrado' });
@@ -45,6 +48,16 @@ router.post('/', authMiddleware, writeLimiter, validate(commentSchema), async (r
       contenido,
       parent_id: parent_id || null,
     });
+
+    // Avisos: a quien escribió el comentario respondido y al dueño de la
+    // receta (una sola vez si son la misma persona).
+    const autorPadre = parentComment?.usuario_id;
+    if (autorPadre) {
+      await notificar({ usuarioId: autorPadre, actorId: req.usuario.id, tipo: 'respuesta', recetaId: receta_id, comentarioId: comment.id });
+    }
+    if (receta.usuario_id !== autorPadre) {
+      await notificar({ usuarioId: receta.usuario_id, actorId: req.usuario.id, tipo: 'comentario', recetaId: receta_id, comentarioId: comment.id });
+    }
 
     res.status(201).json({ success: true, message: 'Comentario creado', data: comment });
   } catch (error) {

@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { HiCheck, HiOutlineUserAdd } from 'react-icons/hi';
+import { toast } from 'sonner';
+import { errorMessage } from '../api/axios';
 import { HiOutlineEmojiSad } from 'react-icons/hi';
 import { useAuthStore } from '../store/authStore';
 import { usersAPI } from '../api';
@@ -18,6 +21,26 @@ export default function PublicProfilePage() {
   const authUser = useAuthStore((s) => s.user);
   const [perfil, setPerfil] = useState(null);
   const [status, setStatus] = useState('loading');
+  const [siguiendoBusy, setSiguiendoBusy] = useState(false);
+  const location = useLocation();
+
+  // Seguir o dejar de seguir: el botón cambia al instante y el contador se
+  // corrige con lo que responde el servidor.
+  const alternarSeguir = async () => {
+    const antes = perfil;
+    const sigue = !perfil.lo_sigo;
+    setPerfil((p) => ({ ...p, lo_sigo: sigue, stats: { ...p.stats, seguidores: (p.stats.seguidores || 0) + (sigue ? 1 : -1) } }));
+    setSiguiendoBusy(true);
+    try {
+      const { data } = await usersAPI.follow(perfil.id);
+      setPerfil((p) => ({ ...p, lo_sigo: data.siguiendo, stats: { ...p.stats, seguidores: data.seguidores } }));
+    } catch (err) {
+      setPerfil(antes);
+      toast.error(errorMessage(err, 'No pudimos actualizar a quién sigues.'));
+    } finally {
+      setSiguiendoBusy(false);
+    }
+  };
   useDocumentTitle(perfil ? fullName(perfil) : 'Perfil');
 
   useEffect(() => {
@@ -50,6 +73,24 @@ export default function PublicProfilePage() {
       <div className="relative">
         <ProfileHeader user={perfil} stats={perfil.stats} />
         {esPropio && <Button as={Link} to="/perfil" variant="secondary" size="sm" className="absolute right-3 top-3 z-raised bg-surface/80">Editar mi perfil</Button>}
+        {!esPropio && authUser && (
+          <Button
+            onClick={alternarSeguir}
+            disabled={siguiendoBusy}
+            variant={perfil.lo_sigo ? 'secondary' : 'primary'}
+            size="sm"
+            aria-pressed={perfil.lo_sigo}
+            className={`absolute right-3 top-3 z-raised ${perfil.lo_sigo ? 'bg-surface/80' : ''}`}
+          >
+            {perfil.lo_sigo ? <HiCheck className="h-4 w-4" aria-hidden="true" /> : <HiOutlineUserAdd className="h-4 w-4" aria-hidden="true" />}
+            {perfil.lo_sigo ? 'Siguiendo' : 'Seguir'}
+          </Button>
+        )}
+        {!authUser && (
+          <Button as={Link} to="/login" state={{ from: location }} size="sm" className="absolute right-3 top-3 z-raised">
+            <HiOutlineUserAdd className="h-4 w-4" aria-hidden="true" />Seguir
+          </Button>
+        )}
       </div>
       <section aria-labelledby="recetas-de" className="mt-12">
         <h2 id="recetas-de" className="mb-6 text-2xl">Recetas de {perfil.nombre1}</h2>

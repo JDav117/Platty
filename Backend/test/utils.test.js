@@ -157,3 +157,15 @@ test('vista previa: escapa el HTML y pide la foto a 1200x630', () => {
   );
   assert.match(imagenParaRedes(null), /android-chrome-512x512\.png$/);
 });
+
+test('notificar no se avisa a uno mismo ni sin destinatario (no toca la base)', async () => {
+  const { notificar } = require('../src/services/notifications.service');
+  // Sin base configurada, cualquier intento de escribir fallaría con un log de error.
+  const errores = [];
+  const log = console.error; console.error = (...a) => errores.push(a.join(' '));
+  try {
+    await notificar({ usuarioId: 5, actorId: 5, tipo: 'favorito', recetaId: 1 });
+    await notificar({ usuarioId: null, actorId: 5, tipo: 'seguidor' });
+  } finally { console.error = log; }
+  assert.deepEqual(errores, []);
+});
