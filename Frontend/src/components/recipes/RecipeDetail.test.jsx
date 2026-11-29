@@ -84,3 +84,25 @@ describe('RecipeDetail: visitante sin cuenta', () => {
     expect(screen.queryByText('Elige de una a cinco estrellas.')).not.toBeInTheDocument();
   });
 });
+
+describe('RecipeDetail: video', () => {
+  it('un video de TikTok se ve en vertical con el reproductor oficial', () => {
+    pintar({ recipe: { ...receta, video_tipo: 'tiktok', video_url: 'https://www.tiktok.com/@a/video/7234567890123456789' } });
+    const iframe = screen.getByTitle('Video de Arroz con Leche en TikTok');
+    expect(iframe.getAttribute('src')).toMatch(/^https:\/\/www\.tiktok\.com\/player\/v1\/7234567890123456789\?/);
+    expect(iframe.parentElement.className).toContain('aspect-[9/16]');
+    expect(screen.getByRole('link', { name: 'Ver en TikTok' })).toHaveAttribute('href', 'https://www.tiktok.com/@a/video/7234567890123456789');
+  });
+
+  it('un video de YouTube se ve en 16:9 sin cookies de seguimiento', () => {
+    pintar({ recipe: { ...receta, video_tipo: 'youtube', video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' } });
+    const iframe = screen.getByTitle('Video de Arroz con Leche en YouTube');
+    expect(iframe.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0');
+    expect(iframe.parentElement.className).toContain('aspect-video');
+  });
+
+  it('sin un video reconocible no se muestra la sección', () => {
+    pintar({ recipe: { ...receta, video_tipo: 'cloudinary', video_url: 'https://res.cloudinary.com/demo/video/upload/a.mp4' } });
+    expect(screen.queryByRole('heading', { name: 'Video' })).not.toBeInTheDocument();
+  });
+});

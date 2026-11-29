@@ -169,3 +169,35 @@ test('notificar no se avisa a uno mismo ni sin destinatario (no toca la base)', 
   } finally { console.error = log; }
   assert.deepEqual(errores, []);
 });
+
+test('enlace corto de TikTok: sigue las redirecciones solo dentro de tiktok.com', async () => {
+  const { resolverTiktokCorto, prepararVideo } = require('../src/utils/video');
+  // fetch simulado: cada URL responde con la redirección indicada.
+  const redirige = (mapa) => async (url) => ({ headers: { get: (h) => (h === 'location' ? mapa[url] || null : null) } });
+
+  const ok = await resolverTiktokCorto('https://vm.tiktok.com/ZMabc123/', {
+    fetchImpl: redirige({
+      'https://vm.tiktok.com/ZMabc123/': 'https://www.tiktok.com/@cocina.ana/video/7234567890123456789?_r=1',
+    }),
+  });
+  assert.equal(ok, 'https://www.tiktok.com/@cocina.ana/video/7234567890123456789');
+
+  // Una redirección hacia otro sitio se corta: el servidor no la visita.
+  const visitadas = [];
+  const fuera = await resolverTiktokCorto('https://vm.tiktok.com/ZMmalo/', {
+    fetchImpl: async (url) => { visitadas.push(url); return { headers: { get: () => 'http://169.254.169.254/latest/meta-data' } }; },
+  });
+  assert.equal(fuera, null);
+  assert.deepEqual(visitadas, ['https://vm.tiktok.com/ZMmalo/']);
+
+  // Sin redirección, o si la red falla, no se inventa nada.
+  assert.equal(await resolverTiktokCorto('https://vm.tiktok.com/ZMx/', { fetchImpl: redirige({}) }), null);
+  assert.equal(await resolverTiktokCorto('https://vm.tiktok.com/ZMx/', { fetchImpl: async () => { throw new Error('sin red'); } }), null);
+
+  // prepararVideo deja los datos listos o devuelve un mensaje claro.
+  const datos = { video_url: 'https://vm.tiktok.com/ZMabc123/', video_tipo: 'tiktok', tiktok_corto: true };
+  assert.equal(await prepararVideo(datos, { fetchImpl: redirige({ 'https://vm.tiktok.com/ZMabc123/': 'https://www.tiktok.com/@a/video/7234567890123456789' }) }), null);
+  assert.deepEqual(datos, { video_url: 'https://www.tiktok.com/@a/video/7234567890123456789', video_tipo: 'tiktok' });
+  const malo = { video_url: 'https://vm.tiktok.com/ZMx/', tiktok_corto: true };
+  assert.match(await prepararVideo(malo, { fetchImpl: redirige({}) }), /No pudimos abrir ese enlace de TikTok/);
+});

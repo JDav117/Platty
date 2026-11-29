@@ -79,10 +79,29 @@ test('el video de YouTube se guarda en forma canónica', () => {
   assert.equal(value.video_url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 });
 
-test('no se aceptan videos de dominios arbitrarios', () => {
-  assert.ok(createRecipeSchema.validate(receta({ video_url: 'https://phishing.example/login', video_tipo: 'youtube' }), opts).error);
-  assert.ok(createRecipeSchema.validate(receta({ video_url: 'https://phishing.example/v.mp4', video_tipo: 'cloudinary' }), opts).error);
-  assert.equal(createRecipeSchema.validate(receta({ video_url: 'https://res.cloudinary.com/demo/video/upload/v1/a.mp4', video_tipo: 'cloudinary' }), opts).error, undefined);
+test('no se aceptan videos de dominios arbitrarios ni archivos de video sueltos', () => {
+  assert.ok(createRecipeSchema.validate(receta({ video_url: 'https://phishing.example/login' }), opts).error);
+  assert.ok(createRecipeSchema.validate(receta({ video_url: 'https://evil.com/tiktok.com/@a/video/7234567890123456789' }), opts).error);
+  assert.ok(createRecipeSchema.validate(receta({ video_url: 'https://tiktok.com.evil.com/@a/video/7234567890123456789' }), opts).error);
+  // Subir videos en bruto ya no existe: un enlace de Cloudinary no es válido.
+  assert.ok(createRecipeSchema.validate(receta({ video_url: 'https://res.cloudinary.com/demo/video/upload/v1/a.mp4' }), opts).error);
+  assert.ok(createRecipeSchema.validate(receta({ video_url: 'https://youtu.be/dQw4w9WgXcQ', video_tipo: 'cloudinary' }), opts).error);
+});
+
+test('el video de TikTok se reconoce por el enlace y se guarda en forma canónica', () => {
+  const v = (url) => createRecipeSchema.validate(receta({ video_url: url }), opts);
+  const largo = v('https://www.tiktok.com/@cocina.ana/video/7234567890123456789?is_from_webapp=1&sender_device=pc');
+  assert.equal(largo.error, undefined);
+  assert.equal(largo.value.video_tipo, 'tiktok');
+  assert.equal(largo.value.video_url, 'https://www.tiktok.com/@cocina.ana/video/7234567890123456789');
+  assert.equal(v('https://www.tiktok.com/embed/v2/7234567890123456789').value.video_url, 'https://m.tiktok.com/v/7234567890123456789.html');
+  // Sin elegir plataforma: un enlace de YouTube se reconoce igual.
+  assert.equal(v('https://youtu.be/dQw4w9WgXcQ').value.video_tipo, 'youtube');
+  // Los enlaces cortos quedan marcados para resolverse antes de guardar.
+  const corto = v('https://vm.tiktok.com/ZMabc123/');
+  assert.equal(corto.error, undefined);
+  assert.equal(corto.value.tiktok_corto, true);
+  assert.equal(v('https://www.tiktok.com/t/ZTabc123/').value.tiktok_corto, true);
 });
 
 test('la edición acepta la lista de imágenes a conservar', () => {

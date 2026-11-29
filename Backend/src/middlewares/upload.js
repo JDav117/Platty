@@ -5,10 +5,8 @@ const { isCloudinaryConfigured } = require('../config/env');
 const storage = multer.memoryStorage();
 
 const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp'];
-const TIPOS_VIDEO = ['video/mp4', 'video/webm', 'video/quicktime'];
 
 const LIMITE_IMAGEN = 10 * 1024 * 1024;
-const LIMITE_VIDEO = 100 * 1024 * 1024;
 const MAX_IMAGENES = 5;
 
 // Cada tipo tiene su filtro y su límite, y multer corta durante la subida.
@@ -33,12 +31,6 @@ const uploaderImagen = multer({
   storage,
   fileFilter: filtroPor(TIPOS_IMAGEN, 'imágenes (JPEG, PNG, WebP)'),
   limits: { fileSize: LIMITE_IMAGEN, files: MAX_IMAGENES, fields: 30, fieldSize: 256 * 1024 },
-});
-
-const uploaderVideo = multer({
-  storage,
-  fileFilter: filtroPor(TIPOS_VIDEO, 'videos (MP4, WebM, MOV)'),
-  limits: { fileSize: LIMITE_VIDEO, files: 1 },
 });
 
 const uploadToCloudinary = (buffer, options = {}) => new Promise((resolve, reject) => {
@@ -71,7 +63,6 @@ const destroyFromCloudinary = async (publicIds = []) => {
 
 const uploadImages = uploaderImagen.array('imagenes', MAX_IMAGENES);
 const uploadSingleImage = uploaderImagen.single('imagen');
-const uploadVideo = uploaderVideo.single('video');
 
 const handleUploadError = (err, req, res, next) => {
   if (err instanceof multer.MulterError) {
@@ -106,7 +97,6 @@ module.exports = {
   destroyFromCloudinary,
   uploadImages,
   uploadSingleImage,
-  uploadVideo,
   handleUploadError,
   withUpload,
   firmaValida,

@@ -21,6 +21,48 @@ export const youtubeEmbed = (url) => {
   return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}?rel=0` : null;
 };
 
+// TikTok: el id son 15 a 21 dígitos (tiktok.com/@usuario/video/ID y otras
+// formas). Los enlaces cortos del botón Compartir (vm.tiktok.com/…) no lo
+// traen: el backend los resuelve al guardar.
+const esHostTiktok = (host) => host === 'tiktok.com' || host.endsWith('.tiktok.com');
+
+export const tiktokId = (url) => {
+  try {
+    const u = new URL(url);
+    if (!esHostTiktok(u.hostname)) return null;
+    const m = u.pathname.match(/\/(?:video|v|embed\/v2|player\/v1)\/(\d{15,21})(?:\.html)?\/?$/);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+};
+
+const esTiktokCorto = (url) => {
+  try {
+    const u = new URL(url);
+    if (u.hostname === 'vm.tiktok.com' || u.hostname === 'vt.tiktok.com') return /^\/[A-Za-z0-9]+\/?$/.test(u.pathname);
+    return esHostTiktok(u.hostname) && /^\/t\/[A-Za-z0-9]+\/?$/.test(u.pathname);
+  } catch {
+    return false;
+  }
+};
+
+// Reproductor oficial de TikTok, sin la sugerencia de otros videos al final.
+export const tiktokEmbed = (url) => {
+  const id = tiktokId(url);
+  return id ? `https://www.tiktok.com/player/v1/${id}?rel=0&music_info=0&description=1` : null;
+};
+
+// ¿De qué plataforma es el enlace? El formulario lo usa para confirmar al
+// usuario lo que pegó; no hace falta que elija nada.
+export const plataformaVideo = (url) => {
+  const limpio = (url || '').trim();
+  if (!limpio) return null;
+  if (youtubeId(limpio)) return 'youtube';
+  if (tiktokId(limpio) || esTiktokCorto(limpio)) return 'tiktok';
+  return null;
+};
+
 // Pide a Cloudinary una versión del tamaño que se va a mostrar (y en el
 // formato que el navegador prefiera). Las URLs de otros orígenes no se tocan.
 export const sizedImage = (url, width) => {
