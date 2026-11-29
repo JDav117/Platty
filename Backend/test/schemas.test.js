@@ -112,3 +112,19 @@ test('porciones: 4 por defecto, entre 1 y 50, y opcional al editar', () => {
   assert.equal(error, undefined);
   assert.equal(value.porciones, undefined);
 });
+
+test('lista de compras: valida ingredientes, unidades y marcas', () => {
+  const { recetaEnListaSchema, itemManualSchema, compradoSchema } = require('../src/validations/shopping.schema');
+  const ok = recetaEnListaSchema.validate({ porciones: '6', items: [{ nombre: 'Arroz', cantidad: '1.5', unidad: 'tazas' }, { nombre: 'Sal', cantidad: null, unidad: 'al_gusto' }] }, opts);
+  assert.equal(ok.error, undefined);
+  assert.equal(ok.value.porciones, 6);
+  assert.equal(ok.value.items[0].cantidad, 1.5);
+  assert.ok(recetaEnListaSchema.validate({ porciones: 4, items: [] }, opts).error);
+  assert.ok(recetaEnListaSchema.validate({ porciones: 4, items: [{ nombre: 'Arroz', cantidad: 1, unidad: 'barriles' }] }, opts).error);
+  const manual = itemManualSchema.validate({ nombre: '  Pan  ' }, opts);
+  assert.equal(manual.value.nombre, 'Pan');
+  assert.equal(manual.value.cantidad, null);
+  assert.ok(itemManualSchema.validate({ nombre: '   ' }, opts).error);
+  assert.ok(compradoSchema.validate({ ids: [1, 1], comprado: true }, opts).error);
+  assert.equal(compradoSchema.validate({ ids: ['3', '4'], comprado: 'true' }, opts).error, undefined);
+});

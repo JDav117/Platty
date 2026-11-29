@@ -103,6 +103,7 @@ export default function Navbar() {
                 <div className="hidden items-center gap-1 md:flex">
                   <NavLink to="/explorar" className={navLink} viewTransition>Explorar</NavLink>
                   <NavLink to="/favoritos" className={navLink} viewTransition>Favoritos</NavLink>
+                  <NavLink to="/lista" className={navLink} viewTransition>Mi lista</NavLink>
                 </div>
                 <Button size="sm" className="hidden md:inline-flex" onClick={() => navigate('/crear-receta')}>
                   <HiPlus className="h-4 w-4" aria-hidden="true" />Publicar receta
