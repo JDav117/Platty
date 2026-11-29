@@ -33,6 +33,8 @@ const validar = (form, fotos) => {
   if (form.descripcion.trim().length < 10) e.descripcion = 'Cuenta un poco más: al menos 10 caracteres.';
   if (!form.categoria_id) e.categoria_id = 'Elige una categoría.';
   if (!(Number(form.tiempo_preparacion) >= 1)) e.tiempo_preparacion = 'Indica los minutos (1 o más).';
+  const p = Number(form.porciones);
+  if (!Number.isInteger(p) || p < 1 || p > 50) e.porciones = 'Entre 1 y 50 personas.';
   const ings = form.ingredientes.filter((i) => i.nombre.trim());
   if (ings.length === 0) e.ingredientes = 'Agrega al menos un ingrediente.';
   else if (ings.some((i) => !SIN_CANTIDAD.includes(i.unidad) && !(Number(i.cantidad) > 0))) e.ingredientes = 'Cada ingrediente necesita una cantidad mayor que cero.';
@@ -56,6 +58,7 @@ export default function RecipeForm({ initialData }) {
     descripcion: initialData?.descripcion || '',
     tiempo_preparacion: initialData?.tiempo_preparacion || 30,
     dificultad: initialData?.dificultad || 'media',
+    porciones: initialData?.porciones || 4,
     categoria_id: initialData?.categoria_id ? String(initialData.categoria_id) : '',
     video_url: initialData?.video_url || '',
     video_tipo: initialData?.video_tipo || 'youtube',
@@ -140,6 +143,7 @@ export default function RecipeForm({ initialData }) {
       fd.append('descripcion', form.descripcion.trim());
       fd.append('tiempo_preparacion', String(form.tiempo_preparacion));
       fd.append('dificultad', form.dificultad);
+      fd.append('porciones', String(form.porciones));
       fd.append('categoria_id', form.categoria_id);
       fd.append('ingredientes', JSON.stringify(form.ingredientes
         .filter((i) => i.nombre.trim())
@@ -179,9 +183,12 @@ export default function RecipeForm({ initialData }) {
         <Field label="Descripción" error={errors.descripcion} hint="¿De dónde viene, cuándo la preparas, qué la hace especial?">
           <textarea value={form.descripcion} onChange={(e) => set('descripcion', e.target.value)} className="field min-h-28 [field-sizing:content]" rows={3} maxLength={2000} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Tiempo (minutos)" error={errors.tiempo_preparacion}>
             <input type="number" inputMode="numeric" min={1} max={10080} value={form.tiempo_preparacion} onChange={(e) => set('tiempo_preparacion', e.target.value)} className="field tabular" />
+          </Field>
+          <Field label="Porciones" error={errors.porciones} hint="¿Para cuántas personas?">
+            <input type="number" inputMode="numeric" min={1} max={50} step={1} value={form.porciones} onChange={(e) => set('porciones', e.target.value)} className="field tabular" />
           </Field>
           <Field label="Dificultad">
             <Select value={form.dificultad} onChange={(e) => set('dificultad', e.target.value)}>

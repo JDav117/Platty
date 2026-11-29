@@ -65,6 +65,28 @@ const UNIDADES = {
   cucharaditas: ['cucharadita', 'cucharaditas'], pizca: ['pizca', 'pizcas'], paquete: ['paquete', 'paquetes'],
   lata: ['lata', 'latas'], diente: ['diente', 'dientes'],
 };
+// Escalar porciones: multiplicar y redondear a una medida que alguien pueda
+// usar en la cocina. Nadie mide "0,37 tazas" ni "2,6 huevos".
+const CONTABLES = ['unidades', 'diente', 'lata', 'paquete', 'pizca'];
+const MEDIDAS_CASERAS = ['tazas', 'cucharadas', 'cucharaditas'];
+const redondearA = (v, paso) => Math.max(paso, Math.round(v / paso) * paso);
+export const escalarCantidad = (cantidad, unidad, factor) => {
+  const c = Number(cantidad);
+  if (unidad === 'al_gusto' || !Number.isFinite(c) || factor === 1) return c;
+  const v = c * factor;
+  if (CONTABLES.includes(unidad)) return redondearA(v, 0.5);
+  if (MEDIDAS_CASERAS.includes(unidad)) {
+    // Cuartos o tercios, lo que quede más cerca (¼, ⅓, ½, ⅔, ¾).
+    const cuartos = redondearA(v, 0.25);
+    const tercios = Math.max(1 / 3, Math.round(v * 3) / 3);
+    return Math.round((Math.abs(cuartos - v) <= Math.abs(tercios - v) ? cuartos : tercios) * 100) / 100;
+  }
+  if (['g', 'ml', 'mg'].includes(unidad)) return v >= 100 ? redondearA(v, 5) : redondearA(v, 1);
+  return v >= 5 ? redondearA(v, 0.5) : redondearA(v, 0.25); // kg, l, lb, oz y otras
+};
+export const escalarIngredientes = (ingredientes, factor) => (ingredientes || [])
+  .map((ing) => ({ ...ing, cantidad: escalarCantidad(ing.cantidad, ing.unidad, factor) }));
+
 export const formatIngrediente = (cantidad, unidad) => {
   if (unidad === 'al_gusto') return 'Al gusto';
   const formas = UNIDADES[unidad] || [unidad, unidad];

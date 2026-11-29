@@ -118,6 +118,7 @@ router.post('/', authMiddleware, writeLimiter, withUpload(uploadImages), async (
       descripcion: datos.descripcion,
       tiempo_preparacion: datos.tiempo_preparacion,
       dificultad: datos.dificultad,
+      porciones: datos.porciones,
       categoria_id: datos.categoria_id,
       video_url: datos.video_url || null,
       video_tipo: datos.video_url ? datos.video_tipo : null,
@@ -182,7 +183,7 @@ router.put('/:id', authMiddleware, writeLimiter, withUpload(uploadImages), async
     }
 
     const updateData = {};
-    ['titulo', 'descripcion', 'tiempo_preparacion', 'dificultad', 'categoria_id', 'video_url', 'video_tipo'].forEach((f) => {
+    ['titulo', 'descripcion', 'tiempo_preparacion', 'dificultad', 'porciones', 'categoria_id', 'video_url', 'video_tipo'].forEach((f) => {
       if (datos[f] !== undefined) updateData[f] = datos[f];
     });
     // El formulario envía cadena vacía para quitar un video ya guardado;

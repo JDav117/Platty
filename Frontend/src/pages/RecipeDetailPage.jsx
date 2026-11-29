@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { HiArrowLeft, HiOutlineEmojiSad } from 'react-icons/hi';
 import { toast } from 'sonner';
@@ -13,6 +13,7 @@ import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+import { escalarIngredientes } from '../utils/formatters';
 
 function DetailSkeleton() {
   return (
@@ -43,6 +44,16 @@ export default function RecipeDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cooking, setCooking] = useState(false);
+  // Personas para las que se cocina: null = las de la receta original. Vive
+  // aquí para que el modo cocina muestre las mismas cantidades.
+  const [personas, setPersonas] = useState(null);
+  useEffect(() => { setPersonas(null); }, [slug]);
+  const base = recipe?.porciones || 4;
+  const porciones = personas ?? base;
+  const servida = useMemo(
+    () => (recipe ? { ...recipe, ingredientes: escalarIngredientes(recipe.ingredientes, porciones / base) } : null),
+    [recipe, porciones, base]
+  );
   useDocumentTitle(recipe?.titulo || 'Receta');
 
   useEffect(() => {
@@ -139,7 +150,10 @@ export default function RecipeDetailPage() {
       {status === 'ready' && recipe && (
         <>
           <RecipeDetail
-            recipe={recipe}
+            recipe={servida}
+            porciones={porciones}
+            porcionesBase={base}
+            onPorciones={(n) => setPersonas(n === base ? null : n)}
             resumen={resumen}
             rating={rating}
             rateBusy={rateBusy}
@@ -156,7 +170,7 @@ export default function RecipeDetailPage() {
           <div className="mt-16">
             <CommentSection recetaId={recipe.id} recipeOwnerId={recipe.usuario_id} />
           </div>
-          <CookingMode open={cooking} onClose={() => setCooking(false)} recipe={recipe} />
+          <CookingMode open={cooking} onClose={() => setCooking(false)} recipe={servida} porciones={porciones} />
           <ConfirmModal
             isOpen={confirmDelete}
             onClose={() => setConfirmDelete(false)}
