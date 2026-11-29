@@ -6,6 +6,12 @@ import ProtectedRoute from './components/auth/ProtectedRoute';
 import AdminRoute from './components/auth/AdminRoute';
 import Landing from './pages/Landing';
 import './index.css';
+import { API_URL } from './utils/constants';
+
+// Despierta el backend en cuanto se abre la app (en el plan gratis de Render
+// se duerme sin visitas): mientras la persona mira la portada, el servidor
+// ya está arrancando. No espera respuesta ni muestra errores.
+fetch(`${API_URL}/health`, { cache: 'no-store' }).catch(() => {});
 
 // Router de datos: habilita las transiciones de vista de React Router
 // (la foto de la tarjeta viaja hasta el detalle de la receta).

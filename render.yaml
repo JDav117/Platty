@@ -1,0 +1,68 @@
+# Backend de Platty en Render (Blueprint). En Render: New > Blueprint y
+# elegir este repositorio. Render crea el servicio con esta configuración y
+# lo vuelve a publicar con cada push a main.
+#
+# Las variables con "sync: false" se piden en el panel al crear el servicio
+# (son secretos o dependen de la URL del frontend): nunca van en el repo.
+services:
+  - type: web
+    name: platty-api
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    rootDir: Backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # Render está detrás de un proxy: el limitador de intentos necesita la
+      # IP real del visitante, no la del proxy.
+      - key: TRUST_PROXY
+        value: "1"
+      # Secreto nuevo para producción, distinto del de desarrollo.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 24h
+      - key: JWT_REFRESH_EXPIRES_IN
+        value: 7d
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      # La URL que da Vercel (https://<proyecto>.vercel.app), sin barra final.
+      - key: FRONTEND_URL
+        sync: false
+      # Opcional: inicio de sesión con Google. Vacío, el botón se oculta.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CALLBACK_URL
+        sync: false

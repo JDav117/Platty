@@ -400,16 +400,17 @@ cd Frontend && npm run dev
 
 El frontend corre en `http://localhost:5173` con proxy al backend en `http://127.0.0.1:3000`. Si ese puerto está ocupado (por ejemplo, por un contenedor de Docker), arranca el backend con `PORT=3099` y el frontend con `VITE_PROXY_TARGET=http://127.0.0.1:3099`.
 
-### Producción
+### Producción (Render + Vercel)
 
-```bash
-# Build frontend
-cd Frontend && npm run build
+El backend va en **Render** y el frontend en **Vercel**, ambos en su plan gratuito. Los dos se vuelven a publicar solos con cada push a `main`.
 
-# Los archivos estáticos estarán en Frontend/dist/
-# Sirve el frontend desde tu servidor web o súbelo a Vercel/Netlify
-# El backend puede desplegarse en Railway, Render, Fly.io, etc.
-```
+1. **Backend en Render:** *New → Blueprint* y elegir este repositorio. Render lee [`render.yaml`](render.yaml) y pide los secretos (Supabase, Cloudinary, correo). `JWT_SECRET` lo genera Render. Al terminar queda una URL como `https://platty-api.onrender.com`.
+2. **Frontend en Vercel:** *Add New → Project*, este repositorio, **Root Directory: `Frontend`** y la variable `VITE_API_URL=https://platty-api.onrender.com/api`. [`Frontend/vercel.json`](Frontend/vercel.json) sirve la SPA y las cabeceras de seguridad.
+3. **Cerrar el círculo:** en Render, `FRONTEND_URL` = la URL de Vercel (sin barra final). Sin eso, el backend rechaza las peticiones del frontend (CORS) y los enlaces de los correos apuntan mal.
+
+**Correo:** el registro envía un código de verificación. Con Gmail, `SMTP_USER` es la cuenta y `SMTP_PASS` una [contraseña de aplicación](https://myaccount.google.com/apppasswords) (requiere verificación en dos pasos), nunca la contraseña normal.
+
+**Plan gratuito de Render:** el backend se duerme tras 15 minutos sin visitas y tarda unos 50 s en despertar. La app lo despierta al abrirse; un monitor gratuito (UptimeRobot) que visite `/api/health` cada 10 minutos lo mantiene despierto, lo que también ayuda a que las vistas previas al compartir carguen a tiempo.
 
 <hr>
 
