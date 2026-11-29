@@ -58,6 +58,17 @@ export const favoritesAPI = {
   check: (id) => api.get(`/favorites/check/${id}`),
 };
 
+// La lista de compras: cada operación devuelve la lista completa actualizada.
+export const shoppingAPI = {
+  getAll: () => api.get('/lista-compras'),
+  setReceta: (recetaId, porciones, items) => api.put(`/lista-compras/recetas/${recetaId}`, { porciones, items }),
+  removeReceta: (recetaId) => api.delete(`/lista-compras/recetas/${recetaId}`),
+  addItem: (item) => api.post('/lista-compras/items', item),
+  removeItem: (id) => api.delete(`/lista-compras/items/${id}`),
+  setComprado: (ids, comprado) => api.patch('/lista-compras/comprado', { ids, comprado }),
+  clear: (soloComprados = false) => api.delete('/lista-compras', { params: soloComprados ? { solo: 'comprados' } : {} }),
+};
+
 export const searchAPI = { search: (p) => api.get('/search', { params: p }) };
 
 export const adminAPI = {

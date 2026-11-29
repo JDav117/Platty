@@ -84,3 +84,10 @@ test('la API no anuncia Express', async () => {
   const res = await fetch(`${base}/api/health`);
   assert.equal(res.headers.get('x-powered-by'), null);
 });
+
+test('la lista de compras exige sesión', async () => {
+  for (const [method, path] of [['GET', '/api/lista-compras'], ['PUT', '/api/lista-compras/recetas/1'], ['PATCH', '/api/lista-compras/comprado'], ['DELETE', '/api/lista-compras']]) {
+    const res = await fetch(`${base}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : '{}' });
+    assert.equal(res.status, 401, `${method} ${path}`);
+  }
+});

@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import {
   HiHeart, HiHome, HiOutlineHeart, HiOutlineHome, HiOutlinePlusCircle, HiOutlineSearch,
-  HiOutlineUser, HiPlusCircle, HiSearch, HiUser,
+  HiOutlineShoppingCart, HiOutlineUser, HiPlusCircle, HiSearch, HiShoppingCart, HiUser,
 } from 'react-icons/hi';
 import { useAuthStore } from '../../store/authStore';
 
@@ -14,6 +14,7 @@ export default function BottomNav() {
     ? [
       { to: '/explorar', icon: HiOutlineSearch, active: HiSearch, label: 'Explorar' },
       { to: '/crear-receta', icon: HiOutlinePlusCircle, active: HiPlusCircle, label: 'Publicar' },
+      { to: '/lista', icon: HiOutlineShoppingCart, active: HiShoppingCart, label: 'Lista' },
       { to: '/favoritos', icon: HiOutlineHeart, active: HiHeart, label: 'Favoritos' },
       { to: '/perfil', icon: HiOutlineUser, active: HiUser, label: 'Perfil' },
     ]

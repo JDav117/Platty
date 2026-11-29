@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  HiCheck, HiClock, HiMinus, HiOutlineFire, HiPlus, HiOutlinePencil, HiOutlinePlay, HiOutlineShare, HiOutlineTrash, HiStar,
+  HiCheck, HiClock, HiMinus, HiOutlineFire, HiPlus, HiOutlinePencil, HiOutlineShoppingCart, HiOutlinePlay, HiOutlineShare, HiOutlineTrash, HiStar,
 } from 'react-icons/hi';
 import RecipeGallery from '../ui/RecipeGallery';
 import Avatar from '../ui/Avatar';
@@ -64,7 +64,7 @@ function Porciones({ value, base, onChange }) {
   );
 }
 
-function Ingredientes({ ingredientes, porciones, porcionesBase, onPorciones }) {
+function Ingredientes({ ingredientes, porciones, porcionesBase, onPorciones, enLista, onAgregarLista, agregandoLista }) {
   const [hechos, setHechos] = useState(() => new Set());
   const toggle = (id) => setHechos((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
@@ -98,6 +98,23 @@ function Ingredientes({ ingredientes, porciones, porcionesBase, onPorciones }) {
           );
         })}
       </ul>
+      {onAgregarLista && ingredientes.length > 0 && (
+        <div className="mt-4 border-t border-line pt-4">
+          {enLista === porciones ? (
+            <p className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 font-bold text-success">
+                <HiCheck className="h-5 w-5" aria-hidden="true" />En tu lista para {porciones === 1 ? '1 persona' : `${porciones} personas`}
+              </span>
+              <Link to="/lista" className="link font-bold">Ver lista</Link>
+            </p>
+          ) : (
+            <Button variant="secondary" className="w-full" onClick={onAgregarLista} loading={agregandoLista}>
+              <HiOutlineShoppingCart className="h-5 w-5" aria-hidden="true" />
+              {enLista ? `Actualizar mi lista a ${porciones === 1 ? '1 persona' : `${porciones} personas`}` : 'Agregar a mi lista de compras'}
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -165,7 +182,7 @@ function Distribucion({ resumen }) {
 
 export default function RecipeDetail({
   recipe, resumen, onRate, rating, rateBusy, onFavorite, isFavorito, favCount, isOwner, canInteract, onEdit, onDelete, onCook,
-  porciones, porcionesBase, onPorciones,
+  porciones, porcionesBase, onPorciones, enLista, onAgregarLista, agregandoLista,
 }) {
   if (!recipe) return null;
   const dificultad = DIFICULTADES.find((d) => d.value === recipe.dificultad);
@@ -232,7 +249,15 @@ export default function RecipeDetail({
 
       <div className="mt-12 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-12">
         <div className="space-y-8 lg:sticky lg:top-24 lg:self-start">
-          <Ingredientes ingredientes={recipe.ingredientes || []} porciones={porciones} porcionesBase={porcionesBase} onPorciones={onPorciones} />
+          <Ingredientes
+            ingredientes={recipe.ingredientes || []}
+            porciones={porciones}
+            porcionesBase={porcionesBase}
+            onPorciones={onPorciones}
+            enLista={enLista}
+            onAgregarLista={onAgregarLista}
+            agregandoLista={agregandoLista}
+          />
 
           <section aria-labelledby="calificar" className="rounded-card border border-line p-5 sm:p-6">
             <h2 id="calificar" className="text-xl">{isOwner ? 'Calificaciones' : '¿La preparaste?'}</h2>

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { HiArrowLeft, HiOutlineEmojiSad } from 'react-icons/hi';
 import { toast } from 'sonner';
 import { useAuthStore } from '../store/authStore';
-import { favoritesAPI, ratingsAPI, recipesAPI } from '../api';
+import { favoritesAPI, ratingsAPI, recipesAPI, shoppingAPI } from '../api';
 import { errorMessage } from '../api/axios';
 import RecipeDetail from '../components/recipes/RecipeDetail';
 import CookingMode from '../components/recipes/CookingMode';
@@ -55,6 +55,34 @@ export default function RecipeDetailPage() {
     [recipe, porciones, base]
   );
   useDocumentTitle(recipe?.titulo || 'Receta');
+
+  // ¿Esta receta ya está en la lista de compras, y para cuántas personas?
+  const [enLista, setEnLista] = useState(null);
+  const [agregandoLista, setAgregandoLista] = useState(false);
+  useEffect(() => {
+    if (!user || !recipe?.id) return undefined;
+    let vivo = true;
+    shoppingAPI.getAll()
+      .then(({ data }) => { if (vivo) setEnLista(data.data.find((f) => f.receta_id === recipe.id)?.porciones ?? null); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [user, recipe?.id]);
+
+  const agregarALista = async () => {
+    setAgregandoLista(true);
+    try {
+      const items = servida.ingredientes.map((i) => ({
+        nombre: i.nombre, cantidad: i.unidad === 'al_gusto' ? null : Number(i.cantidad), unidad: i.unidad,
+      }));
+      const { data } = await shoppingAPI.setReceta(recipe.id, porciones, items);
+      setEnLista(porciones);
+      toast.success(data.message || 'Agregada a tu lista', { action: { label: 'Ver lista', onClick: () => navigate('/lista') } });
+    } catch (err) {
+      toast.error(errorMessage(err, 'No pudimos agregarla a tu lista.'));
+    } finally {
+      setAgregandoLista(false);
+    }
+  };
 
   useEffect(() => {
     let vivo = true;
@@ -154,6 +182,9 @@ export default function RecipeDetailPage() {
             porciones={porciones}
             porcionesBase={base}
             onPorciones={(n) => setPersonas(n === base ? null : n)}
+            enLista={enLista}
+            onAgregarLista={user ? agregarALista : undefined}
+            agregandoLista={agregandoLista}
             resumen={resumen}
             rating={rating}
             rateBusy={rateBusy}

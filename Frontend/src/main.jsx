@@ -24,6 +24,7 @@ const EditRecipePage = lazy(() => import('./pages/EditRecipePage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'));
 const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
+const ShoppingListPage = lazy(() => import('./pages/ShoppingListPage'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const AdminUsers = lazy(() => import('./pages/AdminUsers'));
 const AdminRecipes = lazy(() => import('./pages/AdminRecipes'));
@@ -53,6 +54,7 @@ const router = createBrowserRouter([
       { path: '/perfil', element: guard(<ProfilePage />) },
       { path: '/perfil/:userId', element: <PublicProfilePage /> },
       { path: '/favoritos', element: guard(<FavoritesPage />) },
+      { path: '/lista', element: guard(<ShoppingListPage />) },
       { path: '/admin', element: admin(<AdminDashboard />) },
       { path: '/admin/usuarios', element: admin(<AdminUsers />) },
       { path: '/admin/recetas', element: admin(<AdminRecipes />) },
